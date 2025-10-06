@@ -1,0 +1,63 @@
+name: Epic
+description: Large feature requiring breakdown into smaller stories
+title: "[EPIC] "
+labels: ["epic", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Epic Template
+        Use this template for large features that need to be broken down into smaller, manageable stories.
+        
+  - type: textarea
+    id: business-value
+    attributes:
+      label: Business Value
+      description: What business problem does this epic solve?
+      placeholder: Describe the business value and user impact...
+    validations:
+      required: true
+      
+  - type: textarea
+    id: user-stories
+    attributes:
+      label: User Stories
+      description: High-level user stories that will be broken down
+      placeholder: |
+        As a [user type], I want [goal] so that [benefit]
+        As a [user type], I want [goal] so that [benefit]
+    validations:
+      required: true
+      
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: High-level acceptance criteria for the epic
+      placeholder: |
+        - [ ] Criteria 1
+        - [ ] Criteria 2
+        - [ ] Criteria 3
+    validations:
+      required: true
+      
+  - type: textarea
+    id: technical-considerations
+    attributes:
+      label: Technical Considerations
+      description: Any technical constraints or considerations
+      placeholder: Architecture decisions, dependencies, performance requirements...
+      
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Other epics, stories, or external dependencies
+      placeholder: Links to related issues or external dependencies...
+      
+  - type: textarea
+    id: success-metrics
+    attributes:
+      label: Success Metrics
+      description: How will we measure success?
+      placeholder: KPIs, user engagement metrics, performance targets...

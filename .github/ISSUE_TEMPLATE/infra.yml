@@ -1,0 +1,96 @@
+name: Infrastructure
+description: Infrastructure, tooling, or process improvement
+title: "[INFRA] "
+labels: ["infrastructure", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Infrastructure Template
+        Use this template for infrastructure, tooling, DevOps, or process improvements.
+        
+  - type: textarea
+    id: improvement-description
+    attributes:
+      label: Improvement Description
+      description: What infrastructure or process improvement is needed?
+      placeholder: Describe the improvement needed...
+    validations:
+      required: true
+      
+  - type: textarea
+    id: business-justification
+    attributes:
+      label: Business Justification
+      description: Why is this improvement important?
+      placeholder: How will this benefit the team, product, or users?
+    validations:
+      required: true
+      
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      description: Type of infrastructure improvement
+      options:
+        - CI/CD - Build, test, and deployment pipelines
+        - Monitoring - Logging, metrics, alerting
+        - Security - Authentication, authorization, compliance
+        - Performance - Optimization, caching, scaling
+        - Developer Experience - Tooling, documentation, processes
+        - Data - Database, storage, backup
+        - Networking - Load balancing, CDN, connectivity
+        - Other
+    validations:
+      required: true
+      
+  - type: textarea
+    id: current-state
+    attributes:
+      label: Current State
+      description: What is the current situation?
+      placeholder: Describe what exists now and any problems with it...
+    validations:
+      required: true
+      
+  - type: textarea
+    id: desired-state
+    attributes:
+      label: Desired State
+      description: What should the improved state look like?
+      placeholder: Describe the target state and expected outcomes...
+    validations:
+      required: true
+      
+  - type: textarea
+    id: implementation-approach
+    attributes:
+      label: Implementation Approach
+      description: How should this be implemented?
+      placeholder: Technical approach, tools, timeline considerations...
+      
+  - type: textarea
+    id: success-criteria
+    attributes:
+      label: Success Criteria
+      description: How will we know this improvement is successful?
+      placeholder: |
+        - [ ] Criteria 1
+        - [ ] Criteria 2
+        - [ ] Criteria 3
+    validations:
+      required: true
+      
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Other issues, tools, or resources needed
+      placeholder: Links to related issues, required tools, or external resources...
+      
+  - type: textarea
+    id: risks
+    attributes:
+      label: Risks and Considerations
+      description: Potential risks or considerations
+      placeholder: Downtime, breaking changes, migration complexity, etc...

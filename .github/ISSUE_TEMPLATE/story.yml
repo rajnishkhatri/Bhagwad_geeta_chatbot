@@ -1,0 +1,82 @@
+name: Story
+description: User-facing feature or improvement (1-3 day implementation)
+title: "[STORY] "
+labels: ["story", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Story Template
+        Use this template for specific user-facing features or improvements that can be implemented in 1-3 days.
+        
+  - type: textarea
+    id: user-story
+    attributes:
+      label: User Story
+      description: As a [user type], I want [goal] so that [benefit]
+      placeholder: As a [user type], I want [goal] so that [benefit]
+    validations:
+      required: true
+      
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: Specific, testable criteria for completion
+      placeholder: |
+        Given [context], when [action], then [expected result]
+        - [ ] Criteria 1
+        - [ ] Criteria 2
+        - [ ] Criteria 3
+    validations:
+      required: true
+      
+  - type: textarea
+    id: implementation-notes
+    attributes:
+      label: Implementation Notes
+      description: Technical approach, considerations, or constraints
+      placeholder: Technical approach, API design, database changes, etc...
+      
+  - type: textarea
+    id: test-cases
+    attributes:
+      label: Test Cases
+      description: Specific test scenarios to verify functionality
+      placeholder: |
+        - [ ] Happy path: [description]
+        - [ ] Edge case: [description]
+        - [ ] Error case: [description]
+    validations:
+      required: true
+      
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Story priority level
+      options:
+        - Low
+        - Medium
+        - High
+        - Critical
+    validations:
+      required: true
+      
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies
+      description: Other stories, issues, or external dependencies
+      placeholder: Links to related issues or external dependencies...
+      
+  - type: textarea
+    id: definition-of-done
+    attributes:
+      label: Definition of Done
+      description: Additional completion criteria beyond acceptance criteria
+      placeholder: |
+        - [ ] Code reviewed and approved
+        - [ ] Tests written and passing
+        - [ ] Documentation updated
+        - [ ] Performance tested (if applicable)
