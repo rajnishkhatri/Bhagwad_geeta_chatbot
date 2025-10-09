@@ -107,6 +107,11 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --tb=short"
+markers = [
+    "integration: Integration tests (deselect with '-m \"not integration\"')",
+    "slow: Slow tests that may take several seconds (deselect with '-m \"not slow\"')",
+    "unit: Fast unit tests",
+]
 
 [tool.mypy]
 python_version = "3.9"

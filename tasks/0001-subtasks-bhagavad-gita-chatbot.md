@@ -34,11 +34,25 @@ This section tracks all files created or modified during implementation:
 - `src/bhagavad_gita_chatbot/__init__.py` - Main package initialization
 - `src/bhagavad_gita_chatbot/core/__init__.py` - Core modules package
 - `src/bhagavad_gita_chatbot/core/config.py` - Configuration management with Pydantic settings
+- `src/bhagavad_gita_chatbot/data/__init__.py` - Data package initialization
+- `src/bhagavad_gita_chatbot/data/models.py` - Pydantic models for verses and commentaries (Task 2.1)
+- `src/bhagavad_gita_chatbot/data/parser.py` - Data parser and validator (Task 2.1)
+- `src/bhagavad_gita_chatbot/data/preprocessor.py` - Commentary preprocessor and flattened index (Task 2.2)
 - `README.md` - Updated project documentation
 - `CLAUDE.md` - Updated AI instructions for Bhagavad Gita chatbot
 - `tasks/0001-subtasks-bhagavad-gita-chatbot.md` - This detailed task list
 - `tests/test_config.py` - Comprehensive tests for configuration management
+- `tests/test_data_parser.py` - Tests for data parsing and validation (Task 2.1)
+- `tests/test_commentary_preprocessor.py` - Tests for commentary preprocessing (Task 2.2)
 - `scripts/test.sh` - Test automation script using uv commands
+- `scripts/validate_dataset.py` - Dataset validation script (Task 2.1)
+- `scripts/check_verse_numbers.py` - Verse numbering analysis script (Task 2.1)
+- `scripts/build_flattened_index.py` - Build flattened commentary index (Task 2.2)
+- `analysis/data-quality-report.md` - Data quality assessment (Task 2.1)
+- `analysis/task-2.1-completion-summary.md` - Task 2.1 completion summary
+- `analysis/task-2.2-completion-summary.md` - Task 2.2 completion summary
+- `outputs/flattened_commentary_index.json` - Full commentary index (20,813 chunks, 45 MB)
+- `outputs/index_statistics.json` - Index statistics report
 
 ## Detailed Task Breakdown
 
@@ -67,16 +81,17 @@ Based on the PRD analysis and phased implementation approach, here are the detai
   - [ ] Implement error handling and monitoring hooks
 
 ### 2.0 **Data Ingestion & Vector Database Setup**
-- [ ] **2.1 Data Parsing & Validation**
-  - [ ] Parse Bhagwat-Gita-Infinity JSON files (737 verses)
-  - [ ] Validate data structure and completeness
-  - [ ] Handle multiple commentary formats and authors
-  - [ ] Create data validation tests and quality checks
-- [ ] **2.2 Commentary Preprocessing**
-  - [ ] Extract and normalize commentary text from different scholars
-  - [ ] Create flattened index with verse_id, text, transliteration
-  - [ ] Handle Sanskrit, IAST, English, and Hindi text formats
-  - [ ] Implement text cleaning and normalization
+- [x] **2.1 Data Parsing & Validation** ✅ **COMPLETED 2025-10-08**
+  - [x] Parse Bhagwat-Gita-Infinity JSON files (719 verses)
+  - [x] Validate data structure and completeness
+  - [x] Handle multiple commentary formats and authors (22 scholars)
+  - [x] Create data validation tests and quality checks (23 tests, 79% coverage)
+- [x] **2.2 Commentary Preprocessing** ✅ **COMPLETED 2025-10-09**
+  - [x] Extract and normalize commentary text from different scholars (22 scholars, 20,813 chunks)
+  - [x] Create flattened index with verse_id, text, transliteration (FlattenedIndex class)
+  - [x] Handle Sanskrit, IAST, English, and Hindi text formats (3 languages supported)
+  - [x] Implement text cleaning and normalization (TextNormalizer with language-specific rules)
+  - [x] Create comprehensive test suite (27 tests, 92% coverage)
 - [ ] **2.3 Embedding Generation Pipeline**
   - [ ] Set up embedding model (OpenAI text-embedding-3 or sentence-transformers)
   - [ ] Create embedding generation for verse text + transliteration

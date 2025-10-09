@@ -74,5 +74,14 @@ class Settings(BaseSettings):
     )
 
 
-# Global settings instance
-settings = Settings()
+def get_settings() -> Settings:
+    """
+    Get a settings instance.
+
+    This function creates a new Settings instance each time it's called,
+    allowing for configuration updates and testing.
+
+    Returns:
+        Settings instance
+    """
+    return Settings()
