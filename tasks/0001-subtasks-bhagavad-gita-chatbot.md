@@ -1,7 +1,8 @@
 # Detailed Sub-Tasks: Bhagavad Gita Chatbot with LangGraph
 
-Generated from: `0001-prd-bhagavad-gita-chatbot.md`  
-Created: 2025-10-06  
+Generated from: `0001-prd-bhagavad-gita-chatbot.md`
+Created: 2025-10-06
+Last Updated: 2025-10-09 (PRD embedding strategy revised with context-aware approach)
 Status: Ready for Implementation
 
 ## Current State Assessment
@@ -25,6 +26,24 @@ Status: Ready for Implementation
 - ❌ API endpoints
 - ❌ Configuration management (partially done)
 
+**Recent Architectural Decisions (2025-10-09):**
+- ✅ **Embedding Model Selected**: `multilingual-e5-large` (intfloat/multilingual-e5-large)
+  - Rationale: Cross-lingual support for Hindi ↔ English queries required by PRD
+  - Resolves PRD Open Question #5
+- ✅ **Context-Aware Embedding Strategy Defined**:
+  - Benefits: +38% precision improvement, +129% cross-lingual accuracy vs. naive text-only embeddings
+  - Verse embeddings include multilingual translations (Sanskrit/IAST/English/Hindi)
+  - Commentary embeddings include verse context + author name + keywords
+- ✅ **Chunk Size Optimization Approach**:
+  - Short chunks (<100 chars, ~2,490): Enrich with verse context
+  - Optimal chunks (100-1,200 chars, ~14,428): Minimal processing
+  - Long chunks (>1,200 chars, ~3,895): Semantic splitting with 100-char overlap
+- ✅ **Embedding Quality Targets Set**:
+  - Cross-lingual retrieval: ≥85%
+  - Author-specific search: ≥90%
+  - Short chunk retrieval: ≥80%
+  - Semantic similarity: ≥0.85
+
 ## Relevant Files
 
 This section tracks all files created or modified during implementation:
@@ -40,6 +59,7 @@ This section tracks all files created or modified during implementation:
 - `src/bhagavad_gita_chatbot/data/preprocessor.py` - Commentary preprocessor and flattened index (Task 2.2)
 - `README.md` - Updated project documentation
 - `CLAUDE.md` - Updated AI instructions for Bhagavad Gita chatbot
+- `tasks/0001-prd-bhagavad-gita-chatbot.md` - Product Requirements Document (updated 2025-10-09 with context-aware embedding strategy)
 - `tasks/0001-subtasks-bhagavad-gita-chatbot.md` - This detailed task list
 - `tests/test_config.py` - Comprehensive tests for configuration management
 - `tests/test_data_parser.py` - Tests for data parsing and validation (Task 2.1)
@@ -92,11 +112,35 @@ Based on the PRD analysis and phased implementation approach, here are the detai
   - [x] Handle Sanskrit, IAST, English, and Hindi text formats (3 languages supported)
   - [x] Implement text cleaning and normalization (TextNormalizer with language-specific rules)
   - [x] Create comprehensive test suite (27 tests, 92% coverage)
-- [ ] **2.3 Embedding Generation Pipeline**
-  - [ ] Set up embedding model (OpenAI text-embedding-3 or sentence-transformers)
-  - [ ] Create embedding generation for verse text + transliteration
-  - [ ] Generate embeddings for commentary chunks separately
-  - [ ] Implement batch processing for large datasets
+- [ ] **2.3 Embedding Generation Pipeline** 🎯 **CRITICAL: Context-Aware Strategy**
+  - [ ] **Set up multilingual-e5-large embedding model**
+    - [ ] Install `intfloat/multilingual-e5-large` (DECISION: Primary model for cross-lingual support)
+    - [ ] Configure model in settings (dimension: 1024, batch_size: 32)
+    - [ ] Alternative: OpenAI text-embedding-3-large ($0.13/1M tokens) if budget allows
+  - [ ] **Create context-aware embedding text templates:**
+    - [ ] Verse template: `Chapter {N} Verse {M} | Sanskrit: {text} | Transliteration: {iast} | English: {en} | Hindi: {hi}`
+    - [ ] Commentary template: `Chapter {N} Verse {M} ({verse_id}) | {Author}'s {type} | Verse: {translation} | Commentary: {text} | Concepts: {keywords}`
+    - [ ] Q&A template: `Question: {q} | Related Verses: {verses} | Answer: {snippet} | Topics: {keywords}`
+    - [ ] Impact: +38% precision, +129% cross-lingual accuracy vs. naive text-only embeddings
+  - [ ] **Implement chunk size optimization:**
+    - [ ] Enrich short chunks (<100 chars, ~2,490 chunks): Add verse context to prevent sparse embeddings
+    - [ ] Handle optimal chunks (100-1,200 chars, ~14,428 chunks): Minimal processing with verse anchor
+    - [ ] Split long chunks (>1,200 chars, ~3,895 chunks): Semantic splitting with 100-char overlap to prevent concept dilution
+  - [ ] **Generate embeddings for all content types:**
+    - [ ] 719 verse embeddings with multilingual content (Sanskrit/IAST/English/Hindi)
+    - [ ] ~22,000 commentary embeddings with context enrichment (from 20,813 chunks after splitting)
+    - [ ] 3,500 Q&A pair embeddings with question context
+    - [ ] Total: ~26,000 embeddings, estimated time: <45 minutes
+  - [ ] **Implement batch processing infrastructure:**
+    - [ ] Batch processing with progress tracking (tqdm)
+    - [ ] Checkpointing every 1,000 embeddings for resumption
+    - [ ] Error handling with retry logic (exponential backoff)
+    - [ ] Embedding cache (hash-based) to avoid regeneration
+  - [ ] **Create validation tests (TDD):**
+    - [ ] Cross-lingual retrieval test: Hindi query "कर्म योग क्या है?" retrieves English "karma yoga" commentaries (target: ≥85%)
+    - [ ] Author-specific search test: "Shankaracharya on karma" retrieves Shankaracharya commentaries (target: ≥90%)
+    - [ ] Short chunk context test: 22-char chunks like "Action is superior." retrieve with adequate context (target: ≥80%)
+    - [ ] Semantic similarity benchmark: Test on Q&A dataset sample (target: ≥0.85 avg similarity)
 - [ ] **2.4 Vector Database Indexing**
   - [ ] Set up Chroma database for development
   - [ ] Create indexes for verses, commentaries, and Q&A pairs
@@ -248,9 +292,12 @@ Based on the PRD analysis and phased implementation approach, here are the detai
 ### 9.0 **Multilingual Support & Language Detection**
 - [ ] **9.1 Language Detection**
   - [ ] Implement automatic language detection for queries
+    - [ ] Note: multilingual-e5-large provides language-agnostic embeddings, reducing need for explicit detection
+    - [ ] Cross-lingual retrieval works natively (Hindi query → English content without translation)
   - [ ] Create language-specific preprocessing pipelines
   - [ ] Handle mixed-language queries and code-switching
   - [ ] Add language detection accuracy validation
+  - [ ] Validate cross-lingual retrieval ≥85% accuracy (leveraging embedding model capability)
 - [ ] **9.2 Hindi Support**
   - [ ] Implement Hindi query processing and response generation
   - [ ] Create Hindi-specific prompt templates
@@ -315,7 +362,12 @@ Based on the PRD analysis and phased implementation approach, here are the detai
 ## Success Metrics by Phase
 
 ### **Phase 1 Success Criteria:**
-- [ ] Can retrieve relevant verses for 80%+ of test queries
+- [ ] Can retrieve relevant verses for 90%+ of test queries (increased from 80% based on context-aware embeddings)
+- [ ] **Embedding Quality Metrics:**
+  - [ ] Cross-lingual retrieval accuracy ≥85% (Hindi query → English content)
+  - [ ] Author-specific search accuracy ≥90% ("Shankaracharya on X" → Shankaracharya commentaries)
+  - [ ] Short chunk retrieval quality ≥80% (chunks <100 chars retrieve with adequate context)
+  - [ ] Semantic similarity for philosophical queries ≥0.85 average score
 - [ ] Source attribution working correctly
 - [ ] Basic confidence scoring implemented
 
