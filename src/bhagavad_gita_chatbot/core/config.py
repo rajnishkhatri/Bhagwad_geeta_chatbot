@@ -41,8 +41,17 @@ class Settings(BaseSettings):
     qdrant_collection_name: str = Field(default="bhagavad_gita")
 
     # Embedding Configuration
-    embedding_model: str = Field(default="text-embedding-3-large")
-    embedding_dimensions: int = Field(default=3072)
+    embedding_provider: Literal["sentence-transformers", "openai"] = Field(default="sentence-transformers")
+    embedding_model: str = Field(default="intfloat/multilingual-e5-large")
+    embedding_dimensions: int = Field(default=1024)
+    embedding_batch_size: int = Field(default=32)
+    embedding_cache_enabled: bool = Field(default=True)
+    embedding_cache_path: str = Field(default="./outputs/embedding_cache.db")
+
+    # Chunk Size Optimization
+    min_chunk_size: int = Field(default=100)
+    max_chunk_size: int = Field(default=1200)
+    chunk_overlap: int = Field(default=100)
 
     # Application Configuration
     debug: bool = Field(default=True)

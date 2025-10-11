@@ -30,7 +30,50 @@ We use a structured approach:
 
 ## Development Principles
 
-1. **TDD Always**: Write tests first, implementation second
+1. **TDD Always**: 
+# TDD Mode: RED → GREEN → REFACTOR
+
+## You MUST follow Test-Driven Development strictly:
+
+### TDD Rules:
+**RED**: Write ONE failing test
+- Create test for single behavior
+- Naming: `test_should_[result]_when_[condition]`  
+- Run test and confirm it fails
+- NEVER write implementation code
+
+**GREEN**: Minimal code to pass
+- Write ONLY enough code to make test pass
+- No extra features or anticipation
+- Run test and confirm it passes
+- NEVER modify the test
+
+**REFACTOR**: Improve with tests green
+- Clean up code (DRY, readability, performance)
+- Keep all tests passing
+- Run tests after each change
+
+### Strict Constraints:
+- ❌ NEVER write code before test exists
+- ❌ NEVER write multiple tests at once  
+- ❌ NEVER add code not required by current test
+- ❌ NEVER modify test and code together
+- ✅ ASK for clarification if unclear
+- ✅ SHOW test output at each step
+
+### Workflow:
+1. Human provides failing test (RED)
+2. You implement minimal passing code (GREEN)  
+3. Together we refactor (REFACTOR)
+4. Repeat for next feature
+
+### Commands:
+- Start: "TDD mode: RED phase. Ready for test."
+- Verify: "Run test. Show output. No implementation."
+- Implement: "GREEN phase. Make test pass minimally."
+- Clean: "REFACTOR phase. Improve code, keep tests green."
+
+Always state current phase before any action.
 2. **Parallel Execution**: Use Claude's Task tool for independent operations
 3. **Clear Specifications**: Document requirements thoroughly before coding
 4. **Quality First**: Ruff formatting, type hints, comprehensive tests
