@@ -3,7 +3,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 from tqdm import tqdm
 
@@ -56,7 +56,7 @@ class VectorIndexer:
 
         # Validate format
         if "embeddings" not in data:
-            raise ValueError(f"Invalid embeddings file format: missing 'embeddings' key")
+            raise ValueError("Invalid embeddings file format: missing 'embeddings' key")
 
         logger.info(f"Loaded {data.get('count', len(data['embeddings']))} embeddings")
 
@@ -102,8 +102,7 @@ class VectorIndexer:
         total_batches = (len(embeddings_list) + self.batch_size - 1) // self.batch_size
 
         logger.info(
-            f"Indexing {len(embeddings_list)} embeddings in {total_batches} batches "
-            f"(batch_size={self.batch_size})"
+            f"Indexing {len(embeddings_list)} embeddings in {total_batches} batches (batch_size={self.batch_size})"
         )
 
         # Process in batches
@@ -238,10 +237,7 @@ class VectorIndexer:
 
         if expected_count is not None:
             if actual_count != expected_count:
-                logger.error(
-                    f"Count mismatch for {collection_name}: "
-                    f"expected {expected_count}, got {actual_count}"
-                )
+                logger.error(f"Count mismatch for {collection_name}: expected {expected_count}, got {actual_count}")
                 return False
 
         return True

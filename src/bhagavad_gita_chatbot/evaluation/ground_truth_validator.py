@@ -8,7 +8,7 @@ This module validates Q&A pairs against the Bhagavad Gita verse dataset to ensur
 """
 
 import re
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List
 
@@ -255,9 +255,7 @@ class GroundTruthValidator:
         }
 
         answer_words = [
-            word
-            for word in re.findall(r"\b\w+\b", answer_lower)
-            if len(word) > 3 and word not in stop_words
+            word for word in re.findall(r"\b\w+\b", answer_lower) if len(word) > 3 and word not in stop_words
         ]
 
         if not answer_words:

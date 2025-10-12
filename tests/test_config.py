@@ -18,8 +18,8 @@ class TestSettings:
         assert settings.anthropic_model == "claude-3-5-sonnet-20241022"
         assert settings.openai_model == "gpt-4-turbo-preview"
         assert settings.vector_db_provider == "chroma"
-        assert settings.embedding_model == "text-embedding-3-large"
-        assert settings.embedding_dimensions == 3072
+        assert settings.embedding_model == "intfloat/multilingual-e5-large"
+        assert settings.embedding_dimensions == 1024
         assert settings.debug is True
         assert settings.log_level == "INFO"
         assert settings.max_response_time == 10

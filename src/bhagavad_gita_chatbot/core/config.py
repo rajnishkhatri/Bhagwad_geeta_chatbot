@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field, ConfigDict
+from pydantic import ConfigDict, Field
 from pydantic_settings import BaseSettings
 
 
@@ -79,7 +79,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
-        extra="ignore"  # Ignore extra fields in .env file
+        extra="ignore",  # Ignore extra fields in .env file
     )
 
 

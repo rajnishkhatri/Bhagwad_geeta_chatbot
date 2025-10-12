@@ -159,9 +159,7 @@ class ChromaVectorStore(VectorStore):
         # Convert filters to Chroma's where format
         where_filter = self._build_where_filter(query.filters) if query.filters else None
 
-        logger.debug(
-            f"Searching collection {collection_name} with top_k={query.top_k}, filters={where_filter}"
-        )
+        logger.debug(f"Searching collection {collection_name} with top_k={query.top_k}, filters={where_filter}")
 
         results = collection.query(
             query_embeddings=[query.query_embedding],

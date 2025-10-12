@@ -10,13 +10,9 @@ class SearchQuery(BaseModel):
     """Search query for vector database."""
 
     query_text: str = Field(..., description="Text to search for")
-    query_embedding: Optional[list[float]] = Field(
-        default=None, description="Pre-computed embedding vector (optional)"
-    )
+    query_embedding: Optional[list[float]] = Field(default=None, description="Pre-computed embedding vector (optional)")
     top_k: int = Field(default=5, ge=1, le=100, description="Number of results to return")
-    similarity_threshold: float = Field(
-        default=0.7, ge=0.0, le=1.0, description="Minimum similarity score (0-1)"
-    )
+    similarity_threshold: float = Field(default=0.7, ge=0.0, le=1.0, description="Minimum similarity score (0-1)")
     filters: dict[str, Any] = Field(
         default_factory=dict, description="Metadata filters (e.g., {'chapter': 2, 'author': 'Shankaracharya'})"
     )

@@ -9,7 +9,7 @@ This module provides tools for:
 
 from bhagavad_gita_chatbot.evaluation.dataset_manager import DatasetManager
 from bhagavad_gita_chatbot.evaluation.ground_truth_validator import GroundTruthValidator
-from bhagavad_gita_chatbot.evaluation.models import QAPair, QADataset
+from bhagavad_gita_chatbot.evaluation.models import QADataset, QAPair
 from bhagavad_gita_chatbot.evaluation.qa_parser import QAParser
 from bhagavad_gita_chatbot.evaluation.stratified_splitter import StratifiedSplitter
 

@@ -9,7 +9,7 @@ from typing import Dict, List, Literal
 
 from pydantic import ValidationError
 
-from bhagavad_gita_chatbot.evaluation.models import QAPair, QADataset
+from bhagavad_gita_chatbot.evaluation.models import QADataset, QAPair
 
 
 class QAParser:

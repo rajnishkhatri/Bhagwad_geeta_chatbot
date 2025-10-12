@@ -221,9 +221,7 @@ def curate_test_cases(task_id: str) -> list[TaskTestCase]:
     return task_curators[task_id]()
 
 
-def create_evaluation_datasets(
-    tasks: list[str], project_name: str | None = None
-) -> dict[str, dict[str, Any]]:
+def create_evaluation_datasets(tasks: list[str], project_name: str | None = None) -> dict[str, dict[str, Any]]:
     """Create evaluation datasets for specified tasks.
 
     High-level function that:

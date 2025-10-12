@@ -7,7 +7,6 @@ This module provides stratified splitting of Q&A datasets to ensure:
 """
 
 import random
-from collections import defaultdict
 from typing import Dict, List
 
 from bhagavad_gita_chatbot.evaluation.models import QADataset, QAPair
@@ -56,8 +55,7 @@ class StratifiedSplitter:
         total_required = validation_size + test_size + langsmith_size
         if dataset.total_pairs < total_required:
             raise ValueError(
-                f"insufficient data: dataset has {dataset.total_pairs} pairs, "
-                f"but {total_required} required for splits"
+                f"insufficient data: dataset has {dataset.total_pairs} pairs, but {total_required} required for splits"
             )
 
         # Group pairs by chapter
