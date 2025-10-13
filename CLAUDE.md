@@ -50,6 +50,7 @@ We use a structured approach:
 
 **REFACTOR**: Improve with tests green
 - Clean up code (DRY, readability, performance)
+- always write defensive coding
 - Keep all tests passing
 - Run tests after each change
 
@@ -60,6 +61,44 @@ We use a structured approach:
 - ❌ NEVER modify test and code together
 - ✅ ASK for clarification if unclear
 - ✅ SHOW test output at each step
+
+## Defensive Python (MANDATORY):
+
+### Type Safety:
+- Type hints on ALL functions: `def func(x: int) -> str:`
+- Use `list[T]`, `dict[K, V]`, `Optional[T]` or `T | None`
+- Dataclasses or Pydantic for data structures
+
+### Input Validation:
+- Guard clauses at function start
+- Check for `None`, empty collections, invalid ranges
+- Raise descriptive exceptions: `ValueError`, `TypeError`
+
+### Error Handling:
+- ❌ NEVER use bare `except:`
+- ✅ Catch specific exceptions: `except ValueError as e:`
+- Log errors, don't silently fail
+- Use context managers (`with`) for resources
+
+### Example:
+```python
+# RED: Test first
+def test_should_sum_items_when_valid_list():
+    assert calculate_total([1, 2, 3]) == 6
+
+def test_should_raise_when_empty_list():
+    with pytest.raises(ValueError, match="items required"):
+        calculate_total([])
+
+# GREEN: Defensive implementation
+def calculate_total(items: list[int] | None) -> int:
+    if not items:
+        raise ValueError("items required")
+    if not all(isinstance(x, int) for x in items):
+        raise TypeError("all items must be integers")
+    return sum(items)
+
+# REFACTOR: Keep it clean
 
 ### Workflow:
 1. Human provides failing test (RED)
