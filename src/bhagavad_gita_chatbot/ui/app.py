@@ -56,6 +56,8 @@ async def on_message(message: cl.Message) -> None:
     Args:
         message: The incoming message from the user.
     """
+    from bhagavad_gita_chatbot.ui.workflow import run_mock_workflow
+
     # Increment message count
     message_count = cl.user_session.get("message_count", 0)
     cl.user_session.set("message_count", message_count + 1)
@@ -63,23 +65,44 @@ async def on_message(message: cl.Message) -> None:
     # Get user query
     user_query = message.content
 
-    # Placeholder response - will be replaced with actual agent workflow
-    response = f"""Thank you for your question: "{user_query}"
+    # Run mock workflow with agent visualization
+    try:
+        state = await run_mock_workflow(user_query)
 
-**🔧 Development Mode Notice:**
-The actual agent workflow is not yet implemented. This is a placeholder response
-to validate the Chainlit setup.
+        # Build final response with agent execution results
+        response_parts = [
+            f"# 📖 Response to: \"{user_query}\"\n",
+            state.get("response_text", "No response generated."),
+        ]
 
-**Next Steps:**
-- Connect LangGraph multi-agent workflow
-- Implement agent visualization
-- Add real-time streaming from agents
-- Display retrieved verses and commentaries
+        # Add metadata section
+        response_parts.append("\n\n---\n")
+        response_parts.append("### 📊 Execution Metadata\n")
+        response_parts.append(f"- **Total Time**: {state.get('total_time', 0):.2f}s\n")
+        response_parts.append(f"- **Query Type**: {state.get('query_type', 'unknown')}\n")
+        response_parts.append(f"- **Verses Retrieved**: {state.get('verse_count', 0)}\n")
+        response_parts.append(f"- **Faithfulness Score**: {state.get('confidence_score', 0):.0%}\n")
 
-Stay tuned!"""
+        if state.get("citations"):
+            response_parts.append(f"\n**Citations**: {', '.join(state['citations'])}\n")
 
-    # Send response with streaming
-    await cl.Message(content=response).send()
+        response_parts.append(
+            "\n*💡 Tip: Check the step details above to see how each agent processed your query.*"
+        )
+
+        final_response = "".join(response_parts)
+
+        # Send response
+        await cl.Message(content=final_response).send()
+
+    except Exception as e:
+        # Error handling
+        error_response = f"""❌ **Error processing query**
+
+An error occurred while processing your query: {str(e)}
+
+Please try again or rephrase your question."""
+        await cl.Message(content=error_response).send()
 
 
 @cl.on_chat_end

@@ -1,0 +1,492 @@
+"""Chainlit-integrated LangGraph workflow with mock agents for UI testing.
+
+This module wraps the LangGraph workflow with Chainlit @cl.step decorators
+to enable real-time visualization of agent execution during development.
+"""
+
+import asyncio
+from datetime import datetime
+from typing import Any
+
+import chainlit as cl
+from langchain_core.messages import HumanMessage
+
+from bhagavad_gita_chatbot.agents.state import ChatbotState
+
+
+# Update throttler to prevent UI flooding
+class StateUpdateThrottler:
+    """Throttles state updates to prevent flooding the Chainlit UI.
+
+    Limits updates to max 10 per second as per requirements.
+    """
+
+    def __init__(self, max_updates_per_second: int = 10) -> None:
+        """Initialize throttler.
+
+        Args:
+            max_updates_per_second: Maximum state updates per second (default: 10)
+        """
+        self.min_interval = 1.0 / max_updates_per_second  # 0.1 seconds
+        self.last_update_time: float = 0.0
+
+    async def throttle(self) -> None:
+        """Throttle state updates by sleeping if needed."""
+        current_time = datetime.now().timestamp()
+        time_since_last_update = current_time - self.last_update_time
+
+        if time_since_last_update < self.min_interval:
+            # Need to wait before next update
+            sleep_time = self.min_interval - time_since_last_update
+            await asyncio.sleep(sleep_time)
+
+        self.last_update_time = datetime.now().timestamp()
+
+
+# Global throttler instance (max 10 updates/sec)
+_throttler = StateUpdateThrottler(max_updates_per_second=10)
+
+
+# Mock agent implementations for UI testing
+class MockClassifierAgent:
+    """Mock classifier agent for testing Chainlit UI visualization."""
+
+    async def classify(self, query: str) -> dict[str, Any]:
+        """Classify query and return mock results.
+
+        Args:
+            query: User query text
+
+        Returns:
+            Classification results with type, confidence, and reasoning
+        """
+        # Simulate processing time
+        await asyncio.sleep(0.5)
+
+        # Simple keyword-based mock classification
+        query_lower = query.lower()
+
+        if any(word in query_lower for word in ["verse", "shloka", "chapter"]):
+            query_type = "verse_lookup"
+            confidence = 0.95
+            reasoning = "Query contains verse/chapter references (keywords: verse, shloka, chapter)"
+        elif any(word in query_lower for word in ["yoga", "karma", "dharma", "bhakti"]):
+            query_type = "thematic"
+            confidence = 0.85
+            reasoning = "Query asks about thematic concepts (keywords: yoga, karma, dharma, bhakti)"
+        else:
+            query_type = "philosophical"
+            confidence = 0.75
+            reasoning = "General philosophical question about life, purpose, or spiritual teachings"
+
+        return {
+            "query_type": query_type,
+            "confidence": confidence,
+            "reasoning": reasoning,
+        }
+
+
+class MockRetrievalAgent:
+    """Mock retrieval agent for testing Chainlit UI visualization."""
+
+    async def retrieve(self, query: str, query_type: str) -> dict[str, Any]:
+        """Retrieve relevant verses and return mock results.
+
+        Args:
+            query: User query text
+            query_type: Classification type from classifier
+
+        Returns:
+            Retrieved verses with metadata
+        """
+        # Simulate processing time
+        await asyncio.sleep(0.8)
+
+        # Mock verses based on query type
+        if query_type == "verse_lookup":
+            verses = [
+                {
+                    "chapter": 2,
+                    "verse": 47,
+                    "text": "कर्मण्येवाधिकारस्ते मा फलेषु कदाचन।",
+                    "translation": "You have a right to perform your prescribed duty, but you are not entitled to the fruits of action.",
+                    "commentary_author": "Shankaracharya",
+                    "similarity_score": 0.92,
+                },
+                {
+                    "chapter": 3,
+                    "verse": 19,
+                    "text": "तस्मादसक्तः सततं कार्यं कर्म समाचर।",
+                    "translation": "Therefore, without being attached to the fruits of activities, one should act as a matter of duty.",
+                    "commentary_author": "Madhvacharya",
+                    "similarity_score": 0.88,
+                },
+            ]
+        elif query_type == "thematic":
+            verses = [
+                {
+                    "chapter": 6,
+                    "verse": 5,
+                    "text": "उद्धरेदात्मनात्मानं नात्मानमवसादयेत्।",
+                    "translation": "One must deliver himself with the help of his mind, and not degrade himself.",
+                    "commentary_author": "Ramanuja",
+                    "similarity_score": 0.85,
+                },
+                {
+                    "chapter": 18,
+                    "verse": 66,
+                    "text": "सर्वधर्मान्परित्यज्य मामेकं शरणं व्रज।",
+                    "translation": "Abandon all varieties of religion and just surrender unto Me.",
+                    "commentary_author": "Vallabhacharya",
+                    "similarity_score": 0.83,
+                },
+            ]
+        else:
+            verses = [
+                {
+                    "chapter": 2,
+                    "verse": 14,
+                    "text": "मात्रास्पर्शास्तु कौन्तेय शीतोष्णसुखदुःखदाः।",
+                    "translation": "The contact between the senses and sense objects gives rise to sensations of cold and heat, pleasure and pain.",
+                    "commentary_author": "Shankaracharya",
+                    "similarity_score": 0.78,
+                },
+            ]
+
+        return {
+            "verses": verses,
+            "verse_count": len(verses),
+            "retrieval_time": 0.8,
+        }
+
+
+class MockSynthesisAgent:
+    """Mock synthesis agent for testing Chainlit UI visualization."""
+
+    async def synthesize(
+        self, query: str, verses: list[dict[str, Any]], query_type: str
+    ) -> dict[str, Any]:
+        """Synthesize response from retrieved verses.
+
+        Args:
+            query: User query text
+            verses: Retrieved verses with metadata
+            query_type: Classification type
+
+        Returns:
+            Synthesized response with citations
+        """
+        # Simulate processing time
+        await asyncio.sleep(1.0)
+
+        # Build response based on verses
+        if not verses:
+            response = "I apologize, but I couldn't find relevant verses for your query. Please try rephrasing or asking about a specific concept from the Bhagavad Gita."
+            citations = []
+        else:
+            # Build structured response
+            intro = "Based on the Bhagavad Gita's teachings:\n\n"
+
+            verse_texts = []
+            citations = []
+            for i, verse in enumerate(verses, 1):
+                verse_ref = f"{verse['chapter']}.{verse['verse']}"
+                citations.append(verse_ref)
+
+                verse_texts.append(
+                    f"**Verse {verse_ref}**: {verse['translation']}\n"
+                    f"*Commentary by {verse['commentary_author']}*\n"
+                    f"(Similarity: {verse['similarity_score']:.0%})\n"
+                )
+
+            response = intro + "\n".join(verse_texts)
+
+            # Add synthesis summary
+            response += "\n\n**Summary**: "
+            if query_type == "verse_lookup":
+                response += "These verses directly address your query about specific teachings in the Gita."
+            elif query_type == "thematic":
+                response += "These verses explore the thematic concept you asked about across different chapters."
+            else:
+                response += "These verses provide philosophical guidance relevant to your question."
+
+        return {
+            "response": response,
+            "citations": citations,
+            "synthesis_time": 1.0,
+        }
+
+    async def synthesize_streaming(
+        self, query: str, verses: list[dict[str, Any]], query_type: str
+    ):
+        """Synthesize response with token-by-token streaming.
+
+        Args:
+            query: User query text
+            verses: Retrieved verses with metadata
+            query_type: Classification type
+
+        Yields:
+            Individual tokens to stream
+        """
+        if not verses:
+            tokens = [
+                "I ",
+                "apologize, ",
+                "but ",
+                "I ",
+                "couldn't ",
+                "find ",
+                "relevant ",
+                "verses ",
+                "for ",
+                "your ",
+                "query. ",
+                "Please ",
+                "try ",
+                "rephrasing.",
+            ]
+            for token in tokens:
+                yield token
+                await asyncio.sleep(0.05)  # Simulate token generation delay
+            return
+
+        # Stream response token by token
+        intro_tokens = ["Based ", "on ", "the ", "Bhagavad ", "Gita's ", "teachings:\n\n"]
+        for token in intro_tokens:
+            yield token
+            await asyncio.sleep(0.05)
+
+        # Stream verse information
+        for verse in verses:
+            verse_ref = f"{verse['chapter']}.{verse['verse']}"
+
+            verse_tokens = [
+                f"**Verse ",
+                f"{verse_ref}**: ",
+                f"{verse['translation']}\n",
+                f"*Commentary by {verse['commentary_author']}*\n",
+                f"(Similarity: {verse['similarity_score']:.0%})\n\n",
+            ]
+            for token in verse_tokens:
+                yield token
+                await asyncio.sleep(0.05)
+
+        # Stream summary
+        summary_parts = ["\n**Summary**: "]
+        if query_type == "verse_lookup":
+            summary_parts.extend(
+                ["These ", "verses ", "directly ", "address ", "your ", "query."]
+            )
+        elif query_type == "thematic":
+            summary_parts.extend(
+                ["These ", "verses ", "explore ", "the ", "thematic ", "concept."]
+            )
+        else:
+            summary_parts.extend(["These ", "verses ", "provide ", "philosophical ", "guidance."])
+
+        for token in summary_parts:
+            yield token
+            await asyncio.sleep(0.05)
+
+
+class MockValidatorAgent:
+    """Mock validator agent for testing Chainlit UI visualization."""
+
+    async def validate(self, response: str, verses: list[dict[str, Any]]) -> dict[str, Any]:
+        """Validate response for faithfulness and hallucination detection.
+
+        Args:
+            response: Synthesized response text
+            verses: Source verses used in synthesis
+
+        Returns:
+            Validation results with scores and flags
+        """
+        # Simulate processing time
+        await asyncio.sleep(0.6)
+
+        # Simple mock validation logic
+        has_citations = bool(verses)
+        response_length = len(response)
+
+        # Mock faithfulness score based on presence of citations
+        if has_citations:
+            faithfulness_score = 0.95
+            hallucination_detected = False
+            validation_passed = True
+            issues = []
+        else:
+            faithfulness_score = 0.60
+            hallucination_detected = False
+            validation_passed = True
+            issues = ["No citations available - could not verify against source"]
+
+        return {
+            "faithfulness_score": faithfulness_score,
+            "hallucination_detected": hallucination_detected,
+            "validation_passed": validation_passed,
+            "issues": issues,
+            "validation_time": 0.6,
+        }
+
+
+# Chainlit-integrated workflow functions
+async def run_mock_workflow(query: str) -> ChatbotState:
+    """Run mock LangGraph workflow with Chainlit step visualization.
+
+    Args:
+        query: User query text
+
+    Returns:
+        Final state after workflow completion
+    """
+    start_time = datetime.now()
+
+    # Get Chainlit session context and pass through state
+    session_id = cl.user_session.get("id", "unknown")
+    user_env = cl.user_session.get("env", {})
+
+    # Initialize state with Chainlit session context
+    state: ChatbotState = {
+        "messages": [HumanMessage(content=query)],
+        "query": query,
+        "language": "en",
+        # Store Chainlit session info for agent access
+        "_chainlit_session_id": session_id,
+        "_chainlit_user_env": user_env,
+    }
+
+    # Step 1: Classification
+    async with cl.Step(name="🔍 Query Classifier", type="tool") as step:
+        await _throttler.throttle()  # Throttle state updates
+
+        step.input = query
+
+        classifier = MockClassifierAgent()
+        result = await classifier.classify(query)
+
+        state["query_type"] = result["query_type"]
+        state["classification_confidence"] = result["confidence"]
+        state["classification_reasoning"] = result["reasoning"]
+
+        step.output = f"""**Query Type**: {result['query_type']}
+**Confidence**: {result['confidence']:.0%}
+**Reasoning**: {result['reasoning']}"""
+
+    # Step 2: Routing Decision (with custom routing diagram)
+    async with cl.Step(name="🔀 Router", type="tool") as step:
+        await _throttler.throttle()  # Throttle state updates
+        await asyncio.sleep(0.2)
+
+        routing_decision = f"Route to Retrieval Agent (query type: {state['query_type']})"
+
+        # Create custom routing diagram as text element
+        routing_diagram = f"""
+```mermaid
+graph LR
+    A[Classifier] -->|{state['query_type']}| B[Router]
+    B --> C[Retrieval Agent]
+    C --> D[Synthesis Agent]
+    D --> E[Validator]
+    E --> F[Response]
+    style B fill:#ffd700
+    style C fill:#90EE90
+```
+        """
+
+        # Display routing decision and diagram
+        step.output = f"""**Decision**: {routing_decision}
+
+**Workflow Path**:
+{routing_diagram}"""
+
+    # Step 3: Retrieval (with nested steps)
+    async with cl.Step(name="📚 Retrieval Agent", type="retrieval") as step:
+        await _throttler.throttle()  # Throttle state updates
+
+        step.input = {"query": query, "query_type": state["query_type"]}
+
+        # Nested step: Generate query embedding
+        async with cl.Step(name="Generate Query Embedding", type="embedding", parent_id=step.id) as substep:
+            await _throttler.throttle()  # Throttle nested step updates
+            await asyncio.sleep(0.3)
+            substep.output = "✓ Query embedded using multilingual-e5-large (dimension: 1024)"
+
+        # Nested step: Vector similarity search
+        async with cl.Step(name="Vector Similarity Search", type="retrieval", parent_id=step.id) as substep:
+            await _throttler.throttle()  # Throttle nested step updates
+            await asyncio.sleep(0.5)
+            substep.output = f"✓ Searched vector database (query_type: {state['query_type']})"
+
+        retrieval = MockRetrievalAgent()
+        result = await retrieval.retrieve(query, state["query_type"])
+
+        state["retrieved_verses"] = result["verses"]
+        state["verse_count"] = result["verse_count"]
+
+        verse_list = "\n".join(
+            [f"- Verse {v['chapter']}.{v['verse']} ({v['similarity_score']:.0%})" for v in result["verses"]]
+        )
+        step.output = f"""**Retrieved Verses**: {result['verse_count']}
+**Retrieval Time**: {result['retrieval_time']:.2f}s
+
+{verse_list}"""
+
+    # Step 4: Synthesis (with nested steps)
+    async with cl.Step(name="✨ Synthesis Agent", type="llm") as step:
+        await _throttler.throttle()  # Throttle state updates
+
+        step.input = {"query": query, "verses": state["verse_count"]}
+
+        # Nested step: Analyze verse context
+        async with cl.Step(name="Analyze Verse Context", type="tool", parent_id=step.id) as substep:
+            await _throttler.throttle()  # Throttle nested step updates
+            await asyncio.sleep(0.4)
+            substep.output = f"✓ Analyzed {state['verse_count']} verses for contextual relevance"
+
+        # Nested step: Generate response with LLM
+        async with cl.Step(name="Generate Response (LLM)", type="llm", parent_id=step.id) as substep:
+            await _throttler.throttle()  # Throttle nested step updates
+            await asyncio.sleep(0.6)
+            substep.output = "✓ Generated response using GPT-4 (mock)"
+
+        synthesis = MockSynthesisAgent()
+        result = await synthesis.synthesize(query, state["retrieved_verses"], state["query_type"])
+
+        state["response_text"] = result["response"]
+        state["citations"] = result["citations"]
+
+        step.output = f"""**Synthesis Time**: {result['synthesis_time']:.2f}s
+**Citations**: {len(result['citations'])}
+
+{result['response'][:200]}..."""
+
+    # Step 5: Validation
+    async with cl.Step(name="✅ Validator Agent", type="tool") as step:
+        await _throttler.throttle()  # Throttle state updates
+
+        step.input = {"response_length": len(state["response_text"]), "verses": state["verse_count"]}
+
+        validator = MockValidatorAgent()
+        result = await validator.validate(state["response_text"], state["retrieved_verses"])
+
+        state["hallucination_detected"] = result["hallucination_detected"]
+        state["confidence_score"] = result["faithfulness_score"]
+        state["validation_passed"] = result["validation_passed"]
+
+        issues_text = "\n".join([f"- {issue}" for issue in result["issues"]]) if result["issues"] else "None"
+
+        step.output = f"""**Faithfulness Score**: {result['faithfulness_score']:.0%}
+**Hallucination Detected**: {result['hallucination_detected']}
+**Validation Passed**: ✅ {result['validation_passed']}
+**Issues**: {issues_text}"""
+
+    # Calculate total time
+    end_time = datetime.now()
+    total_time = (end_time - start_time).total_seconds()
+
+    # Add metrics to state (for display)
+    state["total_time"] = total_time
+
+    return state
