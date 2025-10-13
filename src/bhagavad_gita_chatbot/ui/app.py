@@ -83,6 +83,23 @@ async def on_message(message: cl.Message) -> None:
         response_parts.append(f"- **Verses Retrieved**: {state.get('verse_count', 0)}\n")
         response_parts.append(f"- **Faithfulness Score**: {state.get('confidence_score', 0):.0%}\n")
 
+        # Add performance breakdown if available
+        if state.get("_metrics") and state["_metrics"].get("timing"):
+            timing = state["_metrics"]["timing"]
+            response_parts.append("\n### ⏱️ Performance Breakdown\n")
+            response_parts.append(f"- **Classifier**: {timing.get('classifier', 0):.2f}s\n")
+            response_parts.append(f"- **Router**: {timing.get('router', 0):.2f}s\n")
+            response_parts.append(f"- **Retrieval**: {timing.get('retrieval', 0):.2f}s\n")
+            response_parts.append(f"- **Synthesis**: {timing.get('synthesis', 0):.2f}s\n")
+            response_parts.append(f"- **Validator**: {timing.get('validator', 0):.2f}s\n")
+
+        # Add confidence scores section
+        response_parts.append("\n### 🎯 Confidence Scores\n")
+        response_parts.append(f"- **Classification**: {state.get('classification_confidence', 0):.0%}\n")
+        response_parts.append(f"- **Retrieval**: {state.get('retrieval_confidence', 0):.0%}\n")
+        response_parts.append(f"- **Synthesis**: {state.get('synthesis_confidence', 0):.0%}\n")
+        response_parts.append(f"- **Validation**: {state.get('confidence_score', 0):.0%}\n")
+
         if state.get("citations"):
             response_parts.append(f"\n**Citations**: {', '.join(state['citations'])}\n")
 

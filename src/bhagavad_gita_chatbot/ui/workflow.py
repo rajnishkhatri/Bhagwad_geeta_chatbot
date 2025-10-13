@@ -47,6 +47,86 @@ class StateUpdateThrottler:
 _throttler = StateUpdateThrottler(max_updates_per_second=10)
 
 
+# Progress bar utility functions
+def generate_progress_bar(current: int, total: int, width: int = 20) -> str:
+    """Generate ASCII progress bar with filled and empty blocks.
+
+    Args:
+        current: Current step number (0 to total)
+        total: Total number of steps
+        width: Width of progress bar in characters (default: 20)
+
+    Returns:
+        Formatted progress bar string with percentage
+    """
+    if total == 0:
+        return "░" * width + " 0%"
+
+    filled = int(width * current / total)
+    empty = width - filled
+    bar = "▓" * filled + "░" * empty
+    percentage = int(100 * current / total)
+    return f"{bar} {percentage}%"
+
+
+async def update_progress_message(
+    progress_msg: cl.Message,
+    current_step: int,
+    total_steps: int,
+    step_name: str,
+    elapsed_time: float,
+) -> None:
+    """Update progress message with current workflow status.
+
+    Args:
+        progress_msg: Chainlit message to update
+        current_step: Current step number (1 to total_steps)
+        total_steps: Total number of steps in workflow
+        step_name: Name of current step
+        elapsed_time: Elapsed time in seconds since workflow start
+    """
+    bar = generate_progress_bar(current_step, total_steps)
+    progress_msg.content = f"""⏳ **Processing Query...**
+
+{bar} | Step {current_step}/{total_steps}
+**Current**: {step_name}
+**Elapsed**: {elapsed_time:.1f}s
+"""
+    await progress_msg.update()
+
+
+# Confidence score utility functions
+def calculate_average_similarity(verses: list[dict[str, Any]]) -> float:
+    """Calculate average similarity score from retrieved verses.
+
+    Args:
+        verses: List of verse dictionaries with similarity_score field
+
+    Returns:
+        Average similarity score, 0.0 if no verses
+
+    Raises:
+        TypeError: If verses is not a list
+        ValueError: If verse missing similarity_score
+    """
+    # Guard clause: Check type
+    if not isinstance(verses, list):
+        raise TypeError("verses must be a list")
+
+    # Guard clause: Handle empty list
+    if len(verses) == 0:
+        return 0.0
+
+    # Defensive: Validate all verses have similarity_score
+    scores: list[float] = []
+    for verse in verses:
+        if "similarity_score" not in verse:
+            raise ValueError(f"verse missing similarity_score: {verse}")
+        scores.append(verse["similarity_score"])
+
+    return sum(scores) / len(scores)
+
+
 # Mock agent implementations for UI testing
 class MockClassifierAgent:
     """Mock classifier agent for testing Chainlit UI visualization."""
@@ -183,6 +263,7 @@ class MockSynthesisAgent:
         if not verses:
             response = "I apologize, but I couldn't find relevant verses for your query. Please try rephrasing or asking about a specific concept from the Bhagavad Gita."
             citations = []
+            confidence = 0.60  # Low confidence when no verses found
         else:
             # Build structured response
             intro = "Based on the Bhagavad Gita's teachings:\n\n"
@@ -210,10 +291,13 @@ class MockSynthesisAgent:
             else:
                 response += "These verses provide philosophical guidance relevant to your question."
 
+            confidence = 0.92  # High confidence when verses found
+
         return {
             "response": response,
             "citations": citations,
             "synthesis_time": 1.0,
+            "confidence": confidence,
         }
 
     async def synthesize_streaming(
@@ -347,7 +431,7 @@ async def run_mock_workflow(query: str) -> ChatbotState:
     session_id = cl.user_session.get("id", "unknown")
     user_env = cl.user_session.get("env", {})
 
-    # Initialize state with Chainlit session context
+    # Initialize state with Chainlit session context and metrics tracking
     state: ChatbotState = {
         "messages": [HumanMessage(content=query)],
         "query": query,
@@ -355,11 +439,22 @@ async def run_mock_workflow(query: str) -> ChatbotState:
         # Store Chainlit session info for agent access
         "_chainlit_session_id": session_id,
         "_chainlit_user_env": user_env,
+        # Initialize metrics tracking
+        "_metrics": {
+            "timing": {},
+            "tokens": {},
+            "cache": {},
+            "sources": {},
+        },
     }
+
+    # Create progress message
+    progress_msg = await cl.Message(content="⏳ **Initializing workflow...**").send()
 
     # Step 1: Classification
     async with cl.Step(name="🔍 Query Classifier", type="tool") as step:
         await _throttler.throttle()  # Throttle state updates
+        step_start = datetime.now()
 
         step.input = query
 
@@ -370,13 +465,24 @@ async def run_mock_workflow(query: str) -> ChatbotState:
         state["classification_confidence"] = result["confidence"]
         state["classification_reasoning"] = result["reasoning"]
 
+        # Track timing
+        step_end = datetime.now()
+        state["_metrics"]["timing"]["classifier"] = (step_end - step_start).total_seconds()
+
         step.output = f"""**Query Type**: {result['query_type']}
 **Confidence**: {result['confidence']:.0%}
 **Reasoning**: {result['reasoning']}"""
 
+        # Update progress (1/5 complete)
+        await update_progress_message(
+            progress_msg, 1, 5, "Classifier", (datetime.now() - start_time).total_seconds()
+        )
+
     # Step 2: Routing Decision (with custom routing diagram)
     async with cl.Step(name="🔀 Router", type="tool") as step:
         await _throttler.throttle()  # Throttle state updates
+        step_start = datetime.now()
+
         await asyncio.sleep(0.2)
 
         routing_decision = f"Route to Retrieval Agent (query type: {state['query_type']})"
@@ -395,15 +501,25 @@ graph LR
 ```
         """
 
+        # Track timing
+        step_end = datetime.now()
+        state["_metrics"]["timing"]["router"] = (step_end - step_start).total_seconds()
+
         # Display routing decision and diagram
         step.output = f"""**Decision**: {routing_decision}
 
 **Workflow Path**:
 {routing_diagram}"""
 
+        # Update progress (2/5 complete)
+        await update_progress_message(
+            progress_msg, 2, 5, "Router", (datetime.now() - start_time).total_seconds()
+        )
+
     # Step 3: Retrieval (with nested steps)
     async with cl.Step(name="📚 Retrieval Agent", type="retrieval") as step:
         await _throttler.throttle()  # Throttle state updates
+        step_start = datetime.now()
 
         step.input = {"query": query, "query_type": state["query_type"]}
 
@@ -425,6 +541,10 @@ graph LR
         state["retrieved_verses"] = result["verses"]
         state["verse_count"] = result["verse_count"]
 
+        # Track timing
+        step_end = datetime.now()
+        state["_metrics"]["timing"]["retrieval"] = (step_end - step_start).total_seconds()
+
         verse_list = "\n".join(
             [f"- Verse {v['chapter']}.{v['verse']} ({v['similarity_score']:.0%})" for v in result["verses"]]
         )
@@ -433,9 +553,15 @@ graph LR
 
 {verse_list}"""
 
+        # Update progress (3/5 complete)
+        await update_progress_message(
+            progress_msg, 3, 5, "Retrieval", (datetime.now() - start_time).total_seconds()
+        )
+
     # Step 4: Synthesis (with nested steps)
     async with cl.Step(name="✨ Synthesis Agent", type="llm") as step:
         await _throttler.throttle()  # Throttle state updates
+        step_start = datetime.now()
 
         step.input = {"query": query, "verses": state["verse_count"]}
 
@@ -456,15 +582,29 @@ graph LR
 
         state["response_text"] = result["response"]
         state["citations"] = result["citations"]
+        state["synthesis_confidence"] = result["confidence"]
+
+        # Calculate retrieval confidence from retrieved verses
+        state["retrieval_confidence"] = calculate_average_similarity(state.get("retrieved_verses", []))
+
+        # Track timing
+        step_end = datetime.now()
+        state["_metrics"]["timing"]["synthesis"] = (step_end - step_start).total_seconds()
 
         step.output = f"""**Synthesis Time**: {result['synthesis_time']:.2f}s
 **Citations**: {len(result['citations'])}
 
 {result['response'][:200]}..."""
 
+        # Update progress (4/5 complete)
+        await update_progress_message(
+            progress_msg, 4, 5, "Synthesis", (datetime.now() - start_time).total_seconds()
+        )
+
     # Step 5: Validation
     async with cl.Step(name="✅ Validator Agent", type="tool") as step:
         await _throttler.throttle()  # Throttle state updates
+        step_start = datetime.now()
 
         step.input = {"response_length": len(state["response_text"]), "verses": state["verse_count"]}
 
@@ -475,6 +615,10 @@ graph LR
         state["confidence_score"] = result["faithfulness_score"]
         state["validation_passed"] = result["validation_passed"]
 
+        # Track timing
+        step_end = datetime.now()
+        state["_metrics"]["timing"]["validator"] = (step_end - step_start).total_seconds()
+
         issues_text = "\n".join([f"- {issue}" for issue in result["issues"]]) if result["issues"] else "None"
 
         step.output = f"""**Faithfulness Score**: {result['faithfulness_score']:.0%}
@@ -482,11 +626,19 @@ graph LR
 **Validation Passed**: ✅ {result['validation_passed']}
 **Issues**: {issues_text}"""
 
+        # Update progress (5/5 complete)
+        await update_progress_message(
+            progress_msg, 5, 5, "Validator", (datetime.now() - start_time).total_seconds()
+        )
+
     # Calculate total time
     end_time = datetime.now()
     total_time = (end_time - start_time).total_seconds()
 
     # Add metrics to state (for display)
     state["total_time"] = total_time
+
+    # Remove progress message now that workflow is complete
+    await progress_msg.remove()
 
     return state

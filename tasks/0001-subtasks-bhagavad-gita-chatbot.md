@@ -396,9 +396,9 @@ Based on the PRD analysis and phased implementation approach, here are the detai
   - [x] Throttle agent state updates to prevent UI flooding (max 10 updates/sec)
   - [x] Add error handling and display for agent failures
 - [ ] **2.3 Performance Metrics & Monitoring UI**
-  - [ ] Display response time breakdown by agent (Classifier, Retrieval, Synthesis, Validator)
-  - [ ] Show overall query response time with progress indicators
-  - [ ] Display confidence scores for retrieval and synthesis operations
+  - [x] Display response time breakdown by agent (Classifier, Retrieval, Synthesis, Validator)
+  - [x] Show overall query response time with progress indicators
+  - [x] Display confidence scores for retrieval and synthesis operations
   - [ ] Track and display token usage statistics (prompt + completion tokens)
   - [ ] Implement cache hit/miss indicators for embeddings and responses
   - [ ] Create real-time metrics dashboard in Chainlit sidebar
