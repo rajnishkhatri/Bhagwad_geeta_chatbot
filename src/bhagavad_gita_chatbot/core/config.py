@@ -10,11 +10,11 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     # LLM Provider Configuration
-    llm_provider: Literal["anthropic", "openai"] = Field(default="anthropic")
+    llm_provider: Literal["anthropic", "openai"] = Field(default="openai")
 
     # Anthropic Configuration
     anthropic_api_key: str = Field(default="")
-    anthropic_model: str = Field(default="claude-3-5-sonnet-20241022")
+    anthropic_model: str = Field(default="claude-3-opus-20240229")
 
     # OpenAI Configuration
     openai_api_key: str = Field(default="")
