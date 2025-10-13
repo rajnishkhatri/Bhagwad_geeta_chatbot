@@ -395,17 +395,17 @@ Based on the PRD analysis and phased implementation approach, here are the detai
   - [x] Implement token-by-token streaming for LLM responses using cl.Message
   - [x] Throttle agent state updates to prevent UI flooding (max 10 updates/sec)
   - [x] Add error handling and display for agent failures
-- [ ] **2.3 Performance Metrics & Monitoring UI**
+- [x] **2.3 Performance Metrics & Monitoring UI**
   - [x] Display response time breakdown by agent (Classifier, Retrieval, Synthesis, Validator)
   - [x] Show overall query response time with progress indicators
   - [x] Display confidence scores for retrieval and synthesis operations
   - [x] Track and display token usage statistics (prompt + completion tokens)
   - [x] Implement cache hit/miss indicators for embeddings and responses
   - [x] Create real-time metrics dashboard in Chainlit sidebar
-  - [ ] Add performance alerts for slow queries (>10s threshold)
-  - [ ] Display verse and commentary source counts
-  - [ ] Show semantic similarity scores for retrieved content
-  - [ ] Implement metrics export functionality
+  - [x] Add performance alerts for slow queries (>10s threshold)
+  - [x] Display verse and commentary source counts
+  - [x] Show semantic similarity scores for retrieved content
+  - [x] Implement metrics export functionality
 - [ ] **2.4 A/B Testing Interface**
   - [ ] Implement LLM provider selector (Claude vs GPT-4 dropdown/toggle)
   - [ ] Store LLM provider config in Chainlit session state

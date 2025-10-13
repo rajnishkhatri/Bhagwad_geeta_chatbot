@@ -5,7 +5,9 @@ to enable real-time visualization of agent execution during development.
 """
 
 import asyncio
+import json
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import chainlit as cl
@@ -223,12 +225,16 @@ def aggregate_session_metrics(session_data: list[dict[str, Any]]) -> dict[str, A
             "avg_confidence": 0.0,
             "total_tokens": 0,
             "cache_hit_rate": 0.0,
+            "slow_queries": 0,
         }
 
     # Calculate aggregates
     total_queries = len(session_data)
     avg_response_time = sum(s.get("total_time", 0) for s in session_data) / total_queries
     avg_confidence = sum(s.get("confidence_score", 0) for s in session_data) / total_queries
+
+    # Count slow queries (>10s)
+    slow_queries = sum(1 for s in session_data if s.get("total_time", 0) > 10.0)
 
     # Sum tokens
     total_tokens = 0
@@ -258,6 +264,7 @@ def aggregate_session_metrics(session_data: list[dict[str, Any]]) -> dict[str, A
         "avg_confidence": avg_confidence,
         "total_tokens": total_tokens,
         "cache_hit_rate": cache_hit_rate,
+        "slow_queries": slow_queries,
     }
 
 
@@ -281,6 +288,11 @@ def format_dashboard_message(session_metrics: dict[str, Any], last_query_metrics
     lines.append(f"- **Total Tokens Used**: {session_metrics['total_tokens']:,}\n")
     lines.append(f"- **Cache Hit Rate**: {session_metrics['cache_hit_rate']:.1f}%\n")
 
+    # Performance alerts
+    slow_count = session_metrics.get('slow_queries', 0)
+    if slow_count > 0:
+        lines.append(f"- ⚠️ **Slow Queries** (>10s): {slow_count}\n")
+
     # Last query details
     if last_query_metrics:
         lines.append("\n## 🔍 Last Query\n")
@@ -296,6 +308,245 @@ def format_dashboard_message(session_metrics: dict[str, Any], last_query_metrics
     lines.append("\n*Dashboard updates after each query*")
 
     return "".join(lines)
+
+
+def check_performance_alert(state: dict[str, Any], threshold: float = 10.0) -> dict[str, Any]:
+    """Check if query exceeds performance threshold and identify bottleneck.
+
+    Args:
+        state: Workflow state with timing metrics
+        threshold: Time threshold in seconds (default: 10.0)
+
+    Returns:
+        Alert dictionary with is_slow flag and details
+
+    Raises:
+        TypeError: If state is not a dict
+        ValueError: If threshold is negative
+    """
+    # Defensive: Type check
+    if not isinstance(state, dict):
+        raise TypeError("state must be a dict")
+    if threshold < 0:
+        raise ValueError("threshold must be non-negative")
+
+    # Get total time
+    total_time = state.get("total_time", 0.0)
+    is_slow = total_time > threshold
+
+    # Build alert dictionary
+    alert = {
+        "is_slow": is_slow,
+        "threshold": threshold,
+        "total_time": total_time,
+    }
+
+    if is_slow:
+        alert["message"] = f"Query exceeded performance threshold ({total_time:.1f}s > {threshold}s)"
+
+        # Identify slowest agent
+        timing = state.get("_metrics", {}).get("timing", {})
+        if timing:
+            slowest_agent = max(timing.items(), key=lambda x: x[1])
+            alert["slowest_agent"] = slowest_agent[0]
+            alert["slowest_time"] = slowest_agent[1]
+    else:
+        alert["message"] = f"Query completed within threshold ({total_time:.1f}s ≤ {threshold}s)"
+
+    return alert
+
+
+def calculate_source_counts(verses: list[dict[str, Any]]) -> dict[str, Any]:
+    """Calculate source statistics from retrieved verses.
+
+    Args:
+        verses: List of verse dictionaries with chapter, verse, author fields
+
+    Returns:
+        Dict with unique_verses, total_chunks, by_author breakdown
+
+    Raises:
+        TypeError: If verses is not a list
+    """
+    # Defensive: Type check
+    if not isinstance(verses, list):
+        raise TypeError("verses must be a list")
+
+    if len(verses) == 0:
+        return {
+            "unique_verses": 0,
+            "total_chunks": 0,
+            "by_author": {},
+            "total_authors": 0,
+        }
+
+    # Count unique verses by (chapter, verse) tuple
+    unique_verses: set[tuple[int, int]] = set()
+    author_counts: dict[str, int] = {}
+
+    for verse in verses:
+        chapter = verse.get("chapter")
+        verse_num = verse.get("verse")
+        if chapter is not None and verse_num is not None:
+            unique_verses.add((chapter, verse_num))
+
+        author = verse.get("commentary_author")
+        if author:
+            author_counts[author] = author_counts.get(author, 0) + 1
+
+    return {
+        "unique_verses": len(unique_verses),
+        "total_chunks": len(verses),
+        "by_author": author_counts,
+        "total_authors": len(author_counts),
+    }
+
+
+def extract_similarity_scores(verses: list[dict[str, Any]]) -> list[float]:
+    """Extract similarity scores from verse list.
+
+    Args:
+        verses: List of verses with similarity_score field
+
+    Returns:
+        List of similarity scores
+
+    Raises:
+        TypeError: If verses is not a list
+        ValueError: If verse missing similarity_score
+    """
+    if not isinstance(verses, list):
+        raise TypeError("verses must be a list")
+
+    scores: list[float] = []
+    for verse in verses:
+        if "similarity_score" not in verse:
+            raise ValueError(f"verse missing similarity_score: {verse}")
+        scores.append(verse["similarity_score"])
+
+    return scores
+
+
+def calculate_similarity_stats(verses: list[dict[str, Any]]) -> dict[str, Any]:
+    """Calculate statistics on similarity scores.
+
+    Args:
+        verses: List of verses with similarity_score field
+
+    Returns:
+        Dict with avg, min, max, high_confidence_count
+
+    Raises:
+        TypeError: If verses is not a list
+    """
+    if not isinstance(verses, list):
+        raise TypeError("verses must be a list")
+
+    if len(verses) == 0:
+        return {
+            "avg": 0.0,
+            "min": 0.0,
+            "max": 0.0,
+            "high_confidence_count": 0,
+        }
+
+    scores = extract_similarity_scores(verses)
+    high_confidence = sum(1 for s in scores if s >= 0.85)
+
+    return {
+        "avg": sum(scores) / len(scores),
+        "min": min(scores),
+        "max": max(scores),
+        "high_confidence_count": high_confidence,
+    }
+
+
+def format_similarity_score(score: float) -> str:
+    """Format similarity score with confidence indicator.
+
+    Args:
+        score: Similarity score (0.0-1.0)
+
+    Returns:
+        Formatted string with emoji indicator
+
+    Raises:
+        TypeError: If score is not a number
+        ValueError: If score not in [0, 1]
+    """
+    if not isinstance(score, (int, float)):
+        raise TypeError("score must be a number")
+    if score < 0 or score > 1:
+        raise ValueError("score must be between 0 and 1")
+
+    percentage = int(score * 100)
+
+    # Confidence indicators
+    if score >= 0.85:
+        indicator = "🟢"  # High confidence
+    elif score >= 0.70:
+        indicator = "🟡"  # Medium confidence
+    else:
+        indicator = "🔴"  # Low confidence
+
+    return f"{indicator} {percentage}%"
+
+
+def export_session_metrics(session_data: list[dict[str, Any]], output_dir: str = "outputs") -> Path:
+    """Export session metrics to JSON file.
+
+    Args:
+        session_data: List of query states from session
+        output_dir: Output directory path (default: "outputs")
+
+    Returns:
+        Path to exported JSON file
+
+    Raises:
+        TypeError: If session_data is not a list
+        OSError: If output directory cannot be created
+    """
+    # Defensive: Type check
+    if not isinstance(session_data, list):
+        raise TypeError("session_data must be a list")
+
+    # Create output directory
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    # Generate filename with timestamp
+    timestamp = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+    filename = f"session_metrics_{timestamp}.json"
+    filepath = output_path / filename
+
+    # Aggregate session summary
+    summary = aggregate_session_metrics(session_data)
+
+    # Build export structure
+    export_data = {
+        "exported_at": datetime.now().isoformat(),
+        "session_id": "unknown",  # Would come from Chainlit session
+        "summary": summary,
+        "queries": [],
+    }
+
+    # Add each query with full metrics
+    for state in session_data:
+        query_export = {
+            "query": state.get("query", ""),
+            "query_type": state.get("query_type", ""),
+            "total_time": state.get("total_time", 0),
+            "confidence_score": state.get("confidence_score", 0),
+            "verse_count": state.get("verse_count", 0),
+            "metrics": state.get("_metrics", {}),
+        }
+        export_data["queries"].append(query_export)
+
+    # Write to file
+    with open(filepath, "w") as f:
+        json.dump(export_data, f, indent=2)
+
+    return filepath
 
 
 # Mock agent implementations for UI testing
@@ -856,6 +1107,19 @@ graph LR
 
     # Add metrics to state (for display)
     state["total_time"] = total_time
+
+    # Check for performance alerts
+    alert = check_performance_alert(state)
+    if alert["is_slow"]:
+        # Display warning message for slow queries
+        alert_msg_content = f"""⚠️ **Performance Alert**
+
+{alert['message']}
+
+**Slowest Agent**: {alert.get('slowest_agent', 'N/A')} ({alert.get('slowest_time', 0):.2f}s)
+
+Consider optimizing the bottleneck or checking for issues."""
+        await cl.Message(content=alert_msg_content).send()
 
     # Remove progress message now that workflow is complete
     await progress_msg.remove()

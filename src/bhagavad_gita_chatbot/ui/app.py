@@ -12,8 +12,11 @@ from dotenv import load_dotenv
 
 from bhagavad_gita_chatbot.ui.workflow import (
     aggregate_session_metrics,
+    calculate_similarity_stats,
+    calculate_source_counts,
     calculate_total_tokens,
     format_dashboard_message,
+    format_similarity_score,
 )
 
 # Load environment variables
@@ -96,6 +99,19 @@ async def on_message(message: cl.Message) -> None:
         response_parts.append(f"- **Total Time**: {state.get('total_time', 0):.2f}s\n")
         response_parts.append(f"- **Query Type**: {state.get('query_type', 'unknown')}\n")
         response_parts.append(f"- **Verses Retrieved**: {state.get('verse_count', 0)}\n")
+
+        # Add source counts breakdown
+        retrieved_verses = state.get("retrieved_verses", [])
+        if retrieved_verses:
+            source_counts = calculate_source_counts(retrieved_verses)
+            response_parts.append(f"  - **Unique Verses**: {source_counts['unique_verses']}\n")
+            response_parts.append(f"  - **Total Chunks**: {source_counts['total_chunks']}\n")
+
+            # Display author breakdown
+            if source_counts['by_author']:
+                author_list = [f"{count} from {author}" for author, count in source_counts['by_author'].items()]
+                response_parts.append(f"  - **Commentaries**: {', '.join(author_list)}\n")
+
         response_parts.append(f"- **Faithfulness Score**: {state.get('confidence_score', 0):.0%}\n")
 
         # Add performance breakdown if available
@@ -114,6 +130,14 @@ async def on_message(message: cl.Message) -> None:
         response_parts.append(f"- **Retrieval**: {state.get('retrieval_confidence', 0):.0%}\n")
         response_parts.append(f"- **Synthesis**: {state.get('synthesis_confidence', 0):.0%}\n")
         response_parts.append(f"- **Validation**: {state.get('confidence_score', 0):.0%}\n")
+
+        # Add similarity scores if verses retrieved
+        if retrieved_verses:
+            sim_stats = calculate_similarity_stats(retrieved_verses)
+            response_parts.append(f"\n**Similarity Scores**:\n")
+            response_parts.append(f"- **Average**: {format_similarity_score(sim_stats['avg'])}\n")
+            response_parts.append(f"- **Range**: {format_similarity_score(sim_stats['min'])} - {format_similarity_score(sim_stats['max'])}\n")
+            response_parts.append(f"- **High Confidence**: {sim_stats['high_confidence_count']}/{len(retrieved_verses)} verses\n")
 
         # Add token usage section
         if state.get("_metrics") and state["_metrics"].get("tokens"):
