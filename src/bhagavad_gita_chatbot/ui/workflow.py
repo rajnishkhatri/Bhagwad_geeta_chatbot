@@ -127,6 +127,41 @@ def calculate_average_similarity(verses: list[dict[str, Any]]) -> float:
     return sum(scores) / len(scores)
 
 
+def calculate_total_tokens(token_metrics: dict[str, dict[str, int]]) -> dict[str, int]:
+    """Calculate total prompt and completion tokens across all agents.
+
+    Args:
+        token_metrics: Dict mapping agent names to token dicts (prompt, completion)
+
+    Returns:
+        Dict with total prompt and completion tokens
+
+    Raises:
+        TypeError: If token_metrics is not a dict
+        ValueError: If token data is malformed
+    """
+    # Guard clause: Check type
+    if not isinstance(token_metrics, dict):
+        raise TypeError("token_metrics must be a dict")
+
+    # Initialize totals
+    total_prompt = 0
+    total_completion = 0
+
+    # Defensive: Sum tokens from each agent
+    for agent_name, tokens in token_metrics.items():
+        if not isinstance(tokens, dict):
+            raise ValueError(f"tokens for {agent_name} must be a dict, got {type(tokens)}")
+
+        if "prompt" not in tokens or "completion" not in tokens:
+            raise ValueError(f"tokens for {agent_name} must have 'prompt' and 'completion' keys")
+
+        total_prompt += tokens["prompt"]
+        total_completion += tokens["completion"]
+
+    return {"prompt": total_prompt, "completion": total_completion}
+
+
 # Mock agent implementations for UI testing
 class MockClassifierAgent:
     """Mock classifier agent for testing Chainlit UI visualization."""
@@ -163,6 +198,7 @@ class MockClassifierAgent:
             "query_type": query_type,
             "confidence": confidence,
             "reasoning": reasoning,
+            "tokens": {"prompt": 85, "completion": 45},  # Mock realistic token usage for classification
         }
 
 
@@ -298,6 +334,7 @@ class MockSynthesisAgent:
             "citations": citations,
             "synthesis_time": 1.0,
             "confidence": confidence,
+            "tokens": {"prompt": 450, "completion": 380},  # Higher token usage for response generation
         }
 
     async def synthesize_streaming(
@@ -412,6 +449,7 @@ class MockValidatorAgent:
             "validation_passed": validation_passed,
             "issues": issues,
             "validation_time": 0.6,
+            "tokens": {"prompt": 320, "completion": 55},  # Moderate token usage for validation
         }
 
 
@@ -464,6 +502,9 @@ async def run_mock_workflow(query: str) -> ChatbotState:
         state["query_type"] = result["query_type"]
         state["classification_confidence"] = result["confidence"]
         state["classification_reasoning"] = result["reasoning"]
+
+        # Track tokens
+        state["_metrics"]["tokens"]["classifier"] = result.get("tokens", {})
 
         # Track timing
         step_end = datetime.now()
@@ -587,6 +628,9 @@ graph LR
         # Calculate retrieval confidence from retrieved verses
         state["retrieval_confidence"] = calculate_average_similarity(state.get("retrieved_verses", []))
 
+        # Track tokens
+        state["_metrics"]["tokens"]["synthesis"] = result.get("tokens", {})
+
         # Track timing
         step_end = datetime.now()
         state["_metrics"]["timing"]["synthesis"] = (step_end - step_start).total_seconds()
@@ -614,6 +658,9 @@ graph LR
         state["hallucination_detected"] = result["hallucination_detected"]
         state["confidence_score"] = result["faithfulness_score"]
         state["validation_passed"] = result["validation_passed"]
+
+        # Track tokens
+        state["_metrics"]["tokens"]["validator"] = result.get("tokens", {})
 
         # Track timing
         step_end = datetime.now()

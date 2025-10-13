@@ -271,3 +271,350 @@ async def test_should_include_citations_in_streaming_response() -> None:
     # Check that verse reference appears in tokens
     complete_response = "".join(tokens)
     assert "2.47" in complete_response
+
+
+# Tests for Task 2.3.1 - Response time breakdown by agent
+def test_should_initialize_metrics_structure() -> None:
+    """Test that metrics structure is properly initialized."""
+    from bhagavad_gita_chatbot.agents.state import ChatbotState
+
+    # Simulate state initialization as done in workflow
+    state: ChatbotState = {
+        "_metrics": {
+            "timing": {},
+            "tokens": {},
+            "cache": {},
+            "sources": {},
+        },
+    }
+
+    # Verify metrics structure
+    assert "_metrics" in state
+    assert "timing" in state["_metrics"]
+    assert "tokens" in state["_metrics"]
+    assert "cache" in state["_metrics"]
+    assert "sources" in state["_metrics"]
+
+    # Verify all are empty dicts
+    assert isinstance(state["_metrics"]["timing"], dict)
+    assert len(state["_metrics"]["timing"]) == 0
+
+
+def test_should_store_timing_for_each_agent() -> None:
+    """Test that timing can be stored for each agent."""
+    from datetime import datetime
+
+    state = {"_metrics": {"timing": {}}}
+
+    # Simulate timing capture as done in workflow
+    step_start = datetime.now()
+    # Simulate work
+    import time
+    time.sleep(0.01)
+    step_end = datetime.now()
+
+    state["_metrics"]["timing"]["classifier"] = (step_end - step_start).total_seconds()
+
+    # Verify timing was captured
+    assert "classifier" in state["_metrics"]["timing"]
+    assert state["_metrics"]["timing"]["classifier"] > 0
+    assert state["_metrics"]["timing"]["classifier"] < 1.0  # Should be very small
+
+
+def test_should_calculate_timing_difference_correctly() -> None:
+    """Test that timing difference calculation works correctly."""
+    from datetime import datetime, timedelta
+
+    # Create start and end times with known difference
+    start_time = datetime(2025, 1, 1, 12, 0, 0)
+    end_time = datetime(2025, 1, 1, 12, 0, 2, 500000)  # 2.5 seconds later
+
+    timing = (end_time - start_time).total_seconds()
+
+    assert timing == 2.5
+
+
+def test_should_format_timing_values_correctly() -> None:
+    """Test that timing values format correctly for display."""
+    timing = {
+        "classifier": 0.523456,
+        "router": 0.234567,
+        "retrieval": 1.567890,
+        "synthesis": 2.123456,
+        "validator": 0.678901,
+    }
+
+    # Test formatting to 2 decimal places
+    formatted_classifier = f"{timing['classifier']:.2f}"
+    assert formatted_classifier == "0.52"
+
+    formatted_synthesis = f"{timing['synthesis']:.2f}"
+    assert formatted_synthesis == "2.12"
+
+
+# Tests for Task 2.3.2 - Progress indicators
+def test_should_generate_progress_bar_0_percent() -> None:
+    """Test progress bar generation at 0% completion."""
+    from bhagavad_gita_chatbot.ui.workflow import generate_progress_bar
+
+    result = generate_progress_bar(0, 5, width=20)
+
+    # Should be all empty blocks with 0%
+    assert "░" * 20 in result
+    assert "0%" in result
+    assert "▓" not in result
+
+
+def test_should_generate_progress_bar_20_percent() -> None:
+    """Test progress bar generation at 20% completion."""
+    from bhagavad_gita_chatbot.ui.workflow import generate_progress_bar
+
+    result = generate_progress_bar(1, 5, width=20)
+
+    # Should have 4 filled blocks (20% of 20 = 4) and 16 empty
+    assert "▓" * 4 in result
+    assert "░" * 16 in result
+    assert "20%" in result
+
+
+def test_should_generate_progress_bar_50_percent() -> None:
+    """Test progress bar generation at 50% completion."""
+    from bhagavad_gita_chatbot.ui.workflow import generate_progress_bar
+
+    result = generate_progress_bar(2, 4, width=20)
+
+    # Should have 10 filled blocks (50% of 20 = 10) and 10 empty
+    assert "▓" * 10 in result
+    assert "░" * 10 in result
+    assert "50%" in result
+
+
+def test_should_generate_progress_bar_100_percent() -> None:
+    """Test progress bar generation at 100% completion."""
+    from bhagavad_gita_chatbot.ui.workflow import generate_progress_bar
+
+    result = generate_progress_bar(5, 5, width=20)
+
+    # Should be all filled blocks with 100%
+    assert "▓" * 20 in result
+    assert "100%" in result
+    assert "░" not in result
+
+
+def test_should_generate_progress_bar_with_custom_width() -> None:
+    """Test progress bar generation with custom width."""
+    from bhagavad_gita_chatbot.ui.workflow import generate_progress_bar
+
+    result = generate_progress_bar(1, 2, width=10)
+
+    # 50% of 10 = 5 filled blocks
+    assert "▓" * 5 in result
+    assert "░" * 5 in result
+    assert "50%" in result
+
+
+def test_should_calculate_progress_percentage_correctly() -> None:
+    """Test that percentage calculation is accurate."""
+    from bhagavad_gita_chatbot.ui.workflow import generate_progress_bar
+
+    test_cases = [
+        (0, 5, "0%"),
+        (1, 5, "20%"),
+        (2, 5, "40%"),
+        (3, 5, "60%"),
+        (4, 5, "80%"),
+        (5, 5, "100%"),
+    ]
+
+    for current, total, expected_percent in test_cases:
+        result = generate_progress_bar(current, total)
+        assert expected_percent in result, f"Failed for {current}/{total}: expected {expected_percent}"
+
+
+def test_should_handle_zero_total_gracefully() -> None:
+    """Test progress bar when total is zero."""
+    from bhagavad_gita_chatbot.ui.workflow import generate_progress_bar
+
+    result = generate_progress_bar(0, 0, width=20)
+
+    # Should return empty bar with 0%
+    assert "░" * 20 in result
+    assert "0%" in result
+
+
+# Tests for Task 2.3.3 - Confidence scores display
+@pytest.mark.asyncio
+async def test_should_return_confidence_when_synthesis_completes() -> None:
+    """Test that synthesis agent returns confidence score."""
+    synthesis = MockSynthesisAgent()
+
+    verses = [
+        {
+            "chapter": 2,
+            "verse": 47,
+            "text": "कर्मण्येवाधिकारस्ते",
+            "translation": "You have a right to perform your duty",
+            "commentary_author": "Shankaracharya",
+            "similarity_score": 0.92,
+        }
+    ]
+
+    result = await synthesis.synthesize("karma yoga", verses, "thematic")
+
+    # Verify confidence is returned
+    assert "confidence" in result
+    assert isinstance(result["confidence"], float)
+    assert 0.0 <= result["confidence"] <= 1.0
+
+
+def test_should_calculate_average_similarity_from_verses() -> None:
+    """Test average similarity calculation from verse list."""
+    from bhagavad_gita_chatbot.ui.workflow import calculate_average_similarity
+
+    verses = [
+        {"chapter": 2, "verse": 47, "similarity_score": 0.92},
+        {"chapter": 3, "verse": 19, "similarity_score": 0.88},
+        {"chapter": 5, "verse": 10, "similarity_score": 0.85},
+    ]
+
+    result = calculate_average_similarity(verses)
+
+    expected = (0.92 + 0.88 + 0.85) / 3
+    assert result == pytest.approx(expected, rel=1e-6)
+
+
+def test_should_return_zero_when_no_verses() -> None:
+    """Test empty verse list returns 0.0."""
+    from bhagavad_gita_chatbot.ui.workflow import calculate_average_similarity
+
+    result = calculate_average_similarity([])
+
+    assert result == 0.0
+
+
+def test_should_raise_when_verses_not_list() -> None:
+    """Test TypeError raised for non-list input."""
+    from bhagavad_gita_chatbot.ui.workflow import calculate_average_similarity
+
+    with pytest.raises(TypeError, match="verses must be a list"):
+        calculate_average_similarity("not a list")  # type: ignore
+
+
+def test_should_raise_when_verse_missing_similarity_score() -> None:
+    """Test ValueError raised when verse missing similarity_score."""
+    from bhagavad_gita_chatbot.ui.workflow import calculate_average_similarity
+
+    verses = [
+        {"chapter": 2, "verse": 47},  # Missing similarity_score
+    ]
+
+    with pytest.raises(ValueError, match="verse missing similarity_score"):
+        calculate_average_similarity(verses)
+
+
+def test_should_format_confidence_as_percentage() -> None:
+    """Test confidence score formats as percentage."""
+    confidence = 0.95
+
+    formatted = f"{confidence:.0%}"
+
+    assert formatted == "95%"
+
+
+# Token Usage Tests (Task 2.3.4)
+@pytest.mark.asyncio
+async def test_should_return_tokens_when_classifier_completes() -> None:
+    """Test MockClassifierAgent returns token counts."""
+    from bhagavad_gita_chatbot.ui.workflow import MockClassifierAgent
+
+    classifier = MockClassifierAgent()
+    result = await classifier.classify("What is karma yoga?")
+
+    assert "tokens" in result
+    assert "prompt" in result["tokens"]
+    assert "completion" in result["tokens"]
+    assert isinstance(result["tokens"]["prompt"], int)
+    assert isinstance(result["tokens"]["completion"], int)
+    assert result["tokens"]["prompt"] > 0
+    assert result["tokens"]["completion"] > 0
+
+
+@pytest.mark.asyncio
+async def test_should_return_tokens_when_synthesis_completes() -> None:
+    """Test MockSynthesisAgent returns token counts with higher usage."""
+    from bhagavad_gita_chatbot.ui.workflow import MockSynthesisAgent
+
+    synthesis = MockSynthesisAgent()
+    verses = [
+        {
+            "chapter": 2,
+            "verse": 47,
+            "translation": "You have a right to perform your duty...",
+            "commentary_author": "Shankaracharya",
+            "similarity_score": 0.9,
+        }
+    ]
+    result = await synthesis.synthesize("What is karma yoga?", verses, "thematic")
+
+    assert "tokens" in result
+    assert "prompt" in result["tokens"]
+    assert "completion" in result["tokens"]
+    # Synthesis should have higher token usage due to generation
+    assert result["tokens"]["prompt"] > 100
+    assert result["tokens"]["completion"] > 100
+
+
+@pytest.mark.asyncio
+async def test_should_return_tokens_when_validator_completes() -> None:
+    """Test MockValidatorAgent returns token counts."""
+    from bhagavad_gita_chatbot.ui.workflow import MockValidatorAgent
+
+    validator = MockValidatorAgent()
+    response = "Based on the Bhagavad Gita, karma yoga teaches..."
+    verses = [{"chapter": 2, "verse": 47}]
+    result = await validator.validate(response, verses)
+
+    assert "tokens" in result
+    assert "prompt" in result["tokens"]
+    assert "completion" in result["tokens"]
+    assert result["tokens"]["prompt"] > 0
+    assert result["tokens"]["completion"] > 0
+
+
+def test_should_store_tokens_in_state_metrics() -> None:
+    """Test tokens are stored in correct state structure."""
+    state = {
+        "_metrics": {
+            "tokens": {
+                "classifier": {"prompt": 85, "completion": 45},
+                "synthesis": {"prompt": 450, "completion": 380},
+                "validator": {"prompt": 320, "completion": 55},
+            }
+        }
+    }
+
+    assert "tokens" in state["_metrics"]
+    assert "classifier" in state["_metrics"]["tokens"]
+    assert "synthesis" in state["_metrics"]["tokens"]
+    assert "validator" in state["_metrics"]["tokens"]
+    assert state["_metrics"]["tokens"]["classifier"]["prompt"] == 85
+    assert state["_metrics"]["tokens"]["synthesis"]["completion"] == 380
+
+
+def test_should_calculate_total_tokens_correctly() -> None:
+    """Test calculate_total_tokens helper sums prompt and completion."""
+    from bhagavad_gita_chatbot.ui.workflow import calculate_total_tokens
+
+    token_metrics = {
+        "classifier": {"prompt": 85, "completion": 45},
+        "synthesis": {"prompt": 450, "completion": 380},
+        "validator": {"prompt": 320, "completion": 55},
+    }
+
+    total = calculate_total_tokens(token_metrics)
+
+    assert "prompt" in total
+    assert "completion" in total
+    assert total["prompt"] == 85 + 450 + 320  # 855
+    assert total["completion"] == 45 + 380 + 55  # 480
+    assert total["prompt"] + total["completion"] == 1335

@@ -399,7 +399,7 @@ Based on the PRD analysis and phased implementation approach, here are the detai
   - [x] Display response time breakdown by agent (Classifier, Retrieval, Synthesis, Validator)
   - [x] Show overall query response time with progress indicators
   - [x] Display confidence scores for retrieval and synthesis operations
-  - [ ] Track and display token usage statistics (prompt + completion tokens)
+  - [x] Track and display token usage statistics (prompt + completion tokens)
   - [ ] Implement cache hit/miss indicators for embeddings and responses
   - [ ] Create real-time metrics dashboard in Chainlit sidebar
   - [ ] Add performance alerts for slow queries (>10s threshold)

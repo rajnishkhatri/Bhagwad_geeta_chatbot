@@ -10,6 +10,8 @@ from typing import Optional
 import chainlit as cl
 from dotenv import load_dotenv
 
+from bhagavad_gita_chatbot.ui.workflow import calculate_total_tokens
+
 # Load environment variables
 load_dotenv()
 
@@ -99,6 +101,28 @@ async def on_message(message: cl.Message) -> None:
         response_parts.append(f"- **Retrieval**: {state.get('retrieval_confidence', 0):.0%}\n")
         response_parts.append(f"- **Synthesis**: {state.get('synthesis_confidence', 0):.0%}\n")
         response_parts.append(f"- **Validation**: {state.get('confidence_score', 0):.0%}\n")
+
+        # Add token usage section
+        if state.get("_metrics") and state["_metrics"].get("tokens"):
+            tokens = state["_metrics"]["tokens"]
+            total = calculate_total_tokens(tokens)
+
+            response_parts.append("\n### 🪙 Token Usage\n")
+            response_parts.append(
+                f"- **Total**: {total['prompt'] + total['completion']:,} tokens "
+                f"(Prompt: {total['prompt']:,}, Completion: {total['completion']:,})\n"
+            )
+
+            # Breakdown by agent
+            if "classifier" in tokens:
+                t = tokens["classifier"]
+                response_parts.append(f"- **Classifier**: {t['prompt'] + t['completion']} tokens\n")
+            if "synthesis" in tokens:
+                t = tokens["synthesis"]
+                response_parts.append(f"- **Synthesis**: {t['prompt'] + t['completion']} tokens\n")
+            if "validator" in tokens:
+                t = tokens["validator"]
+                response_parts.append(f"- **Validator**: {t['prompt'] + t['completion']} tokens\n")
 
         if state.get("citations"):
             response_parts.append(f"\n**Citations**: {', '.join(state['citations'])}\n")
