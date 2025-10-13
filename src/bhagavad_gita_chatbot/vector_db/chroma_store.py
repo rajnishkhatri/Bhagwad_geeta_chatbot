@@ -2,7 +2,7 @@
 
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 import chromadb
 from chromadb.config import Settings as ChromaSettings
@@ -86,16 +86,22 @@ class ChromaVectorStore(VectorStore):
         try:
             self.client.get_collection(name=collection_name)
             return True
-        except Exception:  # Catch all exceptions including NotFoundError
+        except (ValueError, KeyError) as e:
+            # Collection not found or invalid name
+            logger.debug(f"Collection '{collection_name}' does not exist: {e}")
+            return False
+        except Exception as e:
+            # Unexpected error - log and return False
+            logger.warning(f"Unexpected error checking collection '{collection_name}': {e}")
             return False
 
     def add_embeddings(
         self,
         collection_name: str,
-        ids: List[str],
-        embeddings: List[List[float]],
-        metadatas: Optional[List[Dict]] = None,
-        documents: Optional[List[str]] = None,
+        ids: list[str],
+        embeddings: list[list[float]],
+        metadatas: Optional[list[dict]] = None,
+        documents: Optional[list[str]] = None,
     ) -> None:
         """Add embeddings to a collection.
 
@@ -141,7 +147,7 @@ class ChromaVectorStore(VectorStore):
         self,
         collection_name: str,
         query: SearchQuery,
-    ) -> List[SearchResult]:
+    ) -> list[SearchResult]:
         """Search for similar embeddings.
 
         Args:
@@ -224,7 +230,7 @@ class ChromaVectorStore(VectorStore):
             logger.error(f"ChromaDB health check failed: {e}")
             return False
 
-    def _sanitize_metadata(self, metadata: Dict) -> Dict:
+    def _sanitize_metadata(self, metadata: dict) -> dict:
         """Sanitize metadata to be compatible with ChromaDB.
 
         ChromaDB only supports string, int, float, and bool values.
@@ -251,7 +257,7 @@ class ChromaVectorStore(VectorStore):
 
         return sanitized
 
-    def _build_where_filter(self, filters: Dict) -> Dict:
+    def _build_where_filter(self, filters: dict) -> dict:
         """Build ChromaDB where filter from query filters.
 
         Args:

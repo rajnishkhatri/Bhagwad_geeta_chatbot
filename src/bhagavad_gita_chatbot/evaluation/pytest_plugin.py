@@ -27,11 +27,14 @@ from bhagavad_gita_chatbot.core.config import Settings
 logger = logging.getLogger(__name__)
 
 
-def pytest_addoption(parser):
+def pytest_addoption(parser) -> None:
     """Add LangSmith-related command line options to pytest.
 
     Args:
         parser: pytest option parser
+
+    Returns:
+        None
     """
     group = parser.getgroup("langsmith", "LangSmith integration")
 
@@ -57,11 +60,14 @@ def pytest_addoption(parser):
     )
 
 
-def pytest_configure(config):
+def pytest_configure(config) -> None:
     """Initialize LangSmith client when pytest starts.
 
     Args:
         config: pytest config object
+
+    Returns:
+        None
     """
     # Check if LangSmith should be enabled
     enable_langsmith = config.getoption("--langsmith", default=False)
@@ -100,7 +106,7 @@ def pytest_configure(config):
         logger.info("LangSmith tracing not enabled")
 
 
-def pytest_runtest_protocol(item, nextitem):
+def pytest_runtest_protocol(item, nextitem) -> None:
     """Wrap test execution in LangSmith trace.
 
     This hook is called for each test item before execution.

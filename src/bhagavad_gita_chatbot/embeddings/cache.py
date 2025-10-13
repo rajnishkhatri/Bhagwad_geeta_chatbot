@@ -5,7 +5,7 @@ import json
 import logging
 import sqlite3
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,24 @@ class EmbeddingCache:
         self._create_tables()
 
         logger.info(f"Embedding cache initialized at: {cache_path}")
+
+    def __enter__(self):
+        """Context manager entry."""
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        """Context manager exit - ensure connection is closed."""
+        self.close()
+        return False
+
+    def close(self):
+        """Close database connection.
+
+        Safe to call multiple times.
+        """
+        if hasattr(self, "conn") and self.conn:
+            self.conn.close()
+            logger.debug("Embedding cache connection closed")
 
     def _create_tables(self):
         """Create cache tables if they don't exist."""
@@ -64,7 +82,7 @@ class EmbeddingCache:
         combined = f"{model_name}:{text}"
         return hashlib.sha256(combined.encode()).hexdigest()
 
-    def get(self, text: str, model_name: str) -> Optional[List[float]]:
+    def get(self, text: str, model_name: str) -> Optional[list[float]]:
         """Get cached embedding for text.
 
         Args:
@@ -89,7 +107,7 @@ class EmbeddingCache:
         logger.debug(f"Cache miss for text hash: {text_hash[:8]}...")
         return None
 
-    def get_batch(self, texts: List[str], model_name: str) -> Dict[int, List[float]]:
+    def get_batch(self, texts: list[str], model_name: str) -> dict[int, list[float]]:
         """Get cached embeddings for multiple texts.
 
         Args:
@@ -109,7 +127,7 @@ class EmbeddingCache:
         logger.debug(f"Cache hits: {len(cached)}/{len(texts)}")
         return cached
 
-    def set(self, text: str, embedding: List[float], model_name: str):
+    def set(self, text: str, embedding: list[float], model_name: str):
         """Cache an embedding.
 
         Args:
@@ -131,7 +149,7 @@ class EmbeddingCache:
 
         self.conn.commit()
 
-    def set_batch(self, texts: List[str], embeddings: List[List[float]], model_name: str):
+    def set_batch(self, texts: list[str], embeddings: list[list[float]], model_name: str):
         """Cache multiple embeddings.
 
         Args:
@@ -176,7 +194,7 @@ class EmbeddingCache:
 
         self.conn.commit()
 
-    def get_stats(self) -> Dict:
+    def get_stats(self) -> dict:
         """Get cache statistics.
 
         Returns:
@@ -205,17 +223,3 @@ class EmbeddingCache:
             "by_model": by_model,
             "cache_size_mb": cache_size_bytes / (1024 * 1024),
         }
-
-    def close(self):
-        """Close database connection."""
-        if self.conn:
-            self.conn.close()
-            logger.info("Embedding cache closed")
-
-    def __enter__(self):
-        """Context manager entry."""
-        return self
-
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        """Context manager exit."""
-        self.close()

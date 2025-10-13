@@ -11,7 +11,7 @@ This module coordinates:
 import json
 import logging
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
 from tqdm import tqdm
 
@@ -66,9 +66,9 @@ class EmbeddingGenerator:
 
     def generate_verse_embeddings(
         self,
-        verses: List[VerseData],
+        verses: list[VerseData],
         show_progress: bool = True,
-    ) -> List[EmbeddingResult]:
+    ) -> list[EmbeddingResult]:
         """Generate embeddings for verses with multilingual content.
 
         Args:
@@ -77,7 +77,13 @@ class EmbeddingGenerator:
 
         Returns:
             List of embedding results
+
+        Raises:
+            ValueError: If verses list is empty
         """
+        if not verses:
+            raise ValueError("Cannot generate embeddings: verses list is empty")
+
         logger.info(f"Generating embeddings for {len(verses)} verses...")
 
         # Prepare embedding chunks
@@ -120,10 +126,10 @@ class EmbeddingGenerator:
 
     def generate_commentary_embeddings(
         self,
-        commentary_chunks: List[Dict],
-        verse_lookup: Dict[str, VerseData],
+        commentary_chunks: list[dict],
+        verse_lookup: dict[str, VerseData],
         show_progress: bool = True,
-    ) -> List[EmbeddingResult]:
+    ) -> list[EmbeddingResult]:
         """Generate context-aware embeddings for commentary chunks.
 
         Args:
@@ -133,7 +139,15 @@ class EmbeddingGenerator:
 
         Returns:
             List of embedding results
+
+        Raises:
+            ValueError: If commentary_chunks is empty or verse_lookup is empty
         """
+        if not commentary_chunks:
+            raise ValueError("Cannot generate embeddings: commentary_chunks list is empty")
+        if not verse_lookup:
+            raise ValueError("Cannot generate embeddings: verse_lookup dictionary is empty")
+
         logger.info(f"Generating embeddings for {len(commentary_chunks)} commentary chunks...")
 
         # Prepare embedding chunks
@@ -205,9 +219,9 @@ class EmbeddingGenerator:
 
     def generate_qa_embeddings(
         self,
-        qa_pairs: List[Dict],
+        qa_pairs: list[dict],
         show_progress: bool = True,
-    ) -> List[EmbeddingResult]:
+    ) -> list[EmbeddingResult]:
         """Generate embeddings for Q&A pairs.
 
         Args:
@@ -216,7 +230,13 @@ class EmbeddingGenerator:
 
         Returns:
             List of embedding results
+
+        Raises:
+            ValueError: If qa_pairs list is empty
         """
+        if not qa_pairs:
+            raise ValueError("Cannot generate embeddings: qa_pairs list is empty")
+
         logger.info(f"Generating embeddings for {len(qa_pairs)} Q&A pairs...")
 
         chunks = []
@@ -273,10 +293,10 @@ class EmbeddingGenerator:
 
     def _generate_embeddings_batch(
         self,
-        chunks: List[EmbeddingChunk],
+        chunks: list[EmbeddingChunk],
         desc: str = "Embeddings",
         show_progress: bool = True,
-    ) -> List[EmbeddingResult]:
+    ) -> list[EmbeddingResult]:
         """Generate embeddings in batches with caching and checkpointing.
 
         Args:
@@ -352,7 +372,7 @@ class EmbeddingGenerator:
 
         return results
 
-    def _save_checkpoint(self, results: List[EmbeddingResult], desc: str):
+    def _save_checkpoint(self, results: list[EmbeddingResult], desc: str):
         """Save checkpoint of embeddings.
 
         Args:

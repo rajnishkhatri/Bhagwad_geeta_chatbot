@@ -5,6 +5,7 @@ import re
 from typing import Optional
 
 from langchain_anthropic import ChatAnthropic
+from langchain_openai import ChatOpenAI
 
 from bhagavad_gita_chatbot.agents.models import QueryClassification
 from bhagavad_gita_chatbot.core.config import Settings
@@ -65,16 +66,22 @@ class QueryClassifier:
 
         if llm is None:
             # Use default LLM from config
-            model = settings.anthropic_model if settings.llm_provider == "anthropic" else settings.openai_model
-            llm = ChatAnthropic(
-                model=model,
-                temperature=0.0,  # Deterministic for classification
-            )
+            if settings.llm_provider == "anthropic":
+                llm = ChatAnthropic(
+                    model=settings.anthropic_model,
+                    temperature=0.0,  # Deterministic for classification
+                )
+            else:  # openai
+                llm = ChatOpenAI(
+                    model=settings.openai_model,
+                    temperature=0.0,  # Deterministic for classification
+                )
 
         self.llm = llm
         self.structured_llm = llm.with_structured_output(QueryClassification)
 
-        logger.info(f"QueryClassifier initialized with model={llm.model}, threshold={confidence_threshold}")
+        model_name = getattr(llm, "model", None) or getattr(llm, "model_name", "unknown")
+        logger.info(f"QueryClassifier initialized with model={model_name}, threshold={confidence_threshold}")
 
     def classify_regex(self, query: str) -> QueryClassification:
         """Classify query using regex patterns.
@@ -85,6 +92,16 @@ class QueryClassifier:
         Returns:
             QueryClassification with confidence based on pattern match strength
         """
+        # Handle empty queries gracefully (return low-confidence thematic)
+        if not query or not query.strip():
+            logger.warning("Empty or whitespace-only query provided")
+            return QueryClassification(
+                query_type="thematic",
+                confidence=0.0,
+                reasoning="Empty query provided, defaulting to thematic with zero confidence",
+                patterns_matched=[],
+            )
+
         query_lower = query.lower()
         patterns_matched = []
 
@@ -141,6 +158,16 @@ class QueryClassifier:
         Returns:
             QueryClassification from LLM
         """
+        # Handle empty queries gracefully
+        if not query or not query.strip():
+            logger.warning("Empty or whitespace-only query provided to LLM classifier")
+            return QueryClassification(
+                query_type="thematic",
+                confidence=0.0,
+                reasoning="Empty query provided, defaulting to thematic with zero confidence",
+                patterns_matched=[],
+            )
+
         logger.info(f"Using LLM classification for query: {query[:50]}...")
 
         prompt = f"""Classify the following query about the Bhagavad Gita into one of three categories:

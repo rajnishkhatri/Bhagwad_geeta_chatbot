@@ -7,12 +7,15 @@ This module provides:
 - curate_test_cases() for extracting test cases from existing tests
 """
 
+import logging
 from typing import Any
 
 from langsmith import Client
 from pydantic import BaseModel, Field
 
 from bhagavad_gita_chatbot.core.config import Settings
+
+logger = logging.getLogger(__name__)
 
 
 class TaskTestCase(BaseModel):
@@ -70,8 +73,9 @@ class DatasetManager:
                 description=description,
             )
             return dataset.id
-        except Exception:
+        except Exception as e:
             # Dataset already exists, return existing ID
+            logger.info(f"Dataset '{dataset_name}' already exists, retrieving existing: {e}")
             existing_dataset = self.client.read_dataset(dataset_name=dataset_name)
             return existing_dataset.id
 

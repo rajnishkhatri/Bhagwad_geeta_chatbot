@@ -7,7 +7,7 @@ These templates provide the +38% precision improvement by:
 - Enriching short chunks with verse context
 """
 
-from typing import Dict, List, Optional
+from typing import Optional
 
 from bhagavad_gita_chatbot.data.models import VerseData
 
@@ -80,7 +80,7 @@ class CommentaryEmbeddingTemplate:
         author: str,
         content_type: str,
         verse_translation: str,
-        keywords: Optional[List[str]] = None,
+        keywords: Optional[list[str]] = None,
     ) -> str:
         """Create context-enriched embedding text for a commentary.
 
@@ -133,8 +133,8 @@ class QAEmbeddingTemplate:
     def create(
         question: str,
         answer: str,
-        related_verses: Optional[List[str]] = None,
-        keywords: Optional[List[str]] = None,
+        related_verses: Optional[list[str]] = None,
+        keywords: Optional[list[str]] = None,
         max_answer_length: int = 200,
     ) -> str:
         """Create embedding text for a Q&A pair.
@@ -173,21 +173,21 @@ class QAEmbeddingTemplate:
         return "\n".join(parts)
 
 
-def extract_keywords_from_verse(verse: VerseData) -> List[str]:
+def extract_keywords_from_verse(verse: VerseData) -> list[str]:
     """Extract key concepts from a verse for semantic search.
 
     Args:
         verse: Verse data
 
     Returns:
-        List of keywords/concepts
+        List of keywords/concepts (empty list if chapter not found)
     """
     # For now, return placeholder keywords
     # TODO: Implement NLP-based keyword extraction or use predefined verse themes
     keywords = []
 
     # Use chapter number to infer general themes
-    chapter_themes: Dict[int, List[str]] = {
+    chapter_themes: dict[int, list[str]] = {
         1: ["duty", "despair", "confusion", "war"],
         2: ["knowledge", "yoga", "action", "karma", "detachment", "equanimity"],
         3: ["karma yoga", "action", "duty", "selfless service"],
@@ -212,15 +212,15 @@ def extract_keywords_from_verse(verse: VerseData) -> List[str]:
     return keywords
 
 
-def extract_keywords_from_text(text: str, language: str = "en") -> List[str]:
+def extract_keywords_from_text(text: str, language: str = "en") -> list[str]:
     """Extract keywords from text for semantic search.
 
     Args:
         text: Text to extract keywords from
-        language: Language of the text
+        language: Language of the text (en, hi, sa)
 
     Returns:
-        List of keywords
+        List of keywords found in text (may be empty)
     """
     # For now, return placeholder
     # TODO: Implement proper keyword extraction (TF-IDF, NER, or LLM-based)
