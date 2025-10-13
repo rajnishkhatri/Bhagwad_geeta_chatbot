@@ -1675,6 +1675,576 @@ graph LR
     style M fill:#e1f5e1
 ```
 
+## Chainlit Development Testing Interface
+
+**Status**: ✅ **IMPLEMENTED** (Task 2.3 completed 2025-10-13)
+
+### Overview
+
+The Chainlit UI provides a development testing interface for visualizing and debugging the LangGraph multi-agent workflow. It is **not intended for production use** but serves as a powerful tool for:
+
+- Real-time agent execution visualization
+- Performance metrics monitoring
+- Query response debugging
+- Session-level analytics
+- Development workflow testing
+
+**Key Design Decision**: Uses a mock workflow that simulates the real LangGraph agents without requiring LangGraph deployment. This enables rapid development and testing of UI features independently from backend implementation.
+
+### Architecture
+
+```mermaid
+graph TB
+    subgraph "Chainlit UI Layer"
+        User[User] --> ChatInterface[Chainlit Chat Interface]
+        ChatInterface --> SessionManager[Session Manager]
+        SessionManager --> MessageHandler[@on_message Handler]
+    end
+
+    subgraph "Mock Workflow Layer"
+        MessageHandler --> MockWorkflow[Mock Workflow]
+        MockWorkflow --> SimClassifier[Simulated Classifier<br/>Pattern Matching]
+        SimClassifier --> SimRouter[Simulated Router]
+        SimRouter --> SimRetrieval[Simulated Retrieval<br/>Mock Verses]
+        SimRetrieval --> SimSynthesis[Simulated Synthesis<br/>Template Response]
+        SimSynthesis --> SimValidator[Simulated Validator<br/>Random Scores]
+    end
+
+    subgraph "Metrics Collection"
+        SimClassifier --> TimingTracker[Timing Tracker]
+        SimRetrieval --> TimingTracker
+        SimSynthesis --> TimingTracker
+        SimValidator --> TimingTracker
+
+        TimingTracker --> MetricsState[Metrics State<br/>_metrics field]
+
+        SimClassifier --> ConfidenceTracker[Confidence Tracker]
+        SimRetrieval --> ConfidenceTracker
+        SimSynthesis --> ConfidenceTracker
+        SimValidator --> ConfidenceTracker
+
+        ConfidenceTracker --> MetricsState
+
+        SimSynthesis --> TokenTracker[Token Usage Tracker]
+        TokenTracker --> MetricsState
+
+        SimRetrieval --> CacheTracker[Cache Status Tracker]
+        CacheTracker --> MetricsState
+    end
+
+    subgraph "Task 2.3: Performance Monitoring"
+        MetricsState --> PerformanceAlert[Performance Alert<br/>check_performance_alert]
+        PerformanceAlert --> AlertDisplay{Is Slow?<br/>>10s}
+        AlertDisplay -->|Yes| SlowAlert[⚠️ Display Alert<br/>Show Slowest Agent]
+        AlertDisplay -->|No| NoAlert[✓ Within Threshold]
+    end
+
+    subgraph "Task 2.3: Source Attribution"
+        SimRetrieval --> VerseData[Retrieved Verses]
+        VerseData --> SourceCounter[calculate_source_counts]
+        SourceCounter --> SourceDisplay[Display:<br/>- Unique Verses<br/>- Total Chunks<br/>- By Author]
+    end
+
+    subgraph "Task 2.3: Quality Indicators"
+        VerseData --> SimilarityExtractor[extract_similarity_scores]
+        SimilarityExtractor --> SimilarityStats[calculate_similarity_stats]
+        SimilarityStats --> SimilarityFormatter[format_similarity_score]
+        SimilarityFormatter --> SimilarityDisplay[Display:<br/>🟢 High ≥85%<br/>🟡 Medium ≥70%<br/>🔴 Low <70%]
+    end
+
+    subgraph "Task 2.3: Session Dashboard"
+        MetricsState --> SessionData[Session Data List]
+        SessionData --> SessionAggregator[aggregate_session_metrics]
+        SessionAggregator --> Dashboard[Real-Time Dashboard]
+        Dashboard --> DashboardDisplay[Display:<br/>- Total Queries<br/>- Avg Response Time<br/>- Total Tokens<br/>- Slow Query Count]
+    end
+
+    subgraph "Task 2.3: Metrics Export"
+        SessionData --> ExportTrigger[Export Trigger]
+        ExportTrigger --> MetricsExporter[export_session_metrics]
+        MetricsExporter --> JSONFile[JSON File<br/>session_metrics_TIMESTAMP.json]
+    end
+
+    SlowAlert --> ResponseBuilder[Response Builder]
+    NoAlert --> ResponseBuilder
+    SourceDisplay --> ResponseBuilder
+    SimilarityDisplay --> ResponseBuilder
+
+    ResponseBuilder --> FinalResponse[Final Response Message]
+    FinalResponse --> ChatInterface
+
+    Dashboard --> DashboardMessage[Dashboard Message<br/>Updated in Real-Time]
+    DashboardMessage --> ChatInterface
+
+    style ChatInterface fill:#e1f5e1
+    style MockWorkflow fill:#fff4e1
+    style MetricsState fill:#e1e1e1
+    style Dashboard fill:#e1f0ff
+    style SlowAlert fill:#ffe1e1
+    style JSONFile fill:#f0e1ff
+```
+
+### Real-Time Streaming Architecture
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant Chainlit as Chainlit UI
+    participant Workflow as Mock Workflow
+    participant Metrics as Metrics Collector
+    participant Dashboard as Dashboard
+
+    User->>Chainlit: Submit Query
+    Chainlit->>Workflow: run_mock_workflow(query)
+
+    Note over Workflow: Agent Steps with Streaming
+
+    Workflow->>Chainlit: Step: Classifier
+    Chainlit->>User: 📋 Classifying query...
+    Workflow->>Metrics: Record timing + confidence
+
+    Workflow->>Chainlit: Step: Retrieval
+    Chainlit->>User: 🔍 Retrieving verses...
+    Workflow->>Metrics: Record timing + verses
+
+    Workflow->>Chainlit: Step: Synthesis
+    Chainlit->>User: ✍️ Synthesizing response...
+    Workflow->>Metrics: Record timing + tokens
+
+    Workflow->>Chainlit: Step: Validator
+    Chainlit->>User: ✅ Validating faithfulness...
+    Workflow->>Metrics: Record timing + confidence
+
+    Workflow-->>Chainlit: Complete State
+
+    Note over Chainlit,Metrics: Task 2.3 Processing
+
+    Chainlit->>Metrics: check_performance_alert(state)
+    Metrics-->>Chainlit: Alert Result
+
+    alt Is Slow (>10s)
+        Chainlit->>User: ⚠️ Performance Alert
+    end
+
+    Chainlit->>Metrics: calculate_source_counts(verses)
+    Metrics-->>Chainlit: Source Breakdown
+
+    Chainlit->>Metrics: calculate_similarity_stats(verses)
+    Metrics-->>Chainlit: Similarity Stats
+
+    Chainlit->>User: 📖 Final Response with Metadata
+
+    Chainlit->>Dashboard: aggregate_session_metrics(all_queries)
+    Dashboard-->>Chainlit: Updated Metrics
+
+    Chainlit->>User: 📊 Dashboard Update
+```
+
+### Task 2.3 Features Implementation
+
+#### 1. Performance Alert System
+
+**Location**: `src/bhagavad_gita_chatbot/ui/workflow.py:301-344`
+
+**Function**: `check_performance_alert(state: dict, threshold: float = 10.0) -> dict`
+
+**Features**:
+- Detects queries exceeding 10-second threshold
+- Identifies slowest agent in workflow
+- Displays warning message with bottleneck information
+
+**UI Integration** (`workflow.py:906-917`):
+```python
+alert = check_performance_alert(state)
+if alert["is_slow"]:
+    alert_msg_content = f"""⚠️ **Performance Alert**
+{alert['message']}
+**Slowest Agent**: {alert.get('slowest_agent', 'N/A')} ({alert.get('slowest_time', 0):.2f}s)
+Consider optimizing the bottleneck or checking for issues."""
+    await cl.Message(content=alert_msg_content).send()
+```
+
+**Example Output**:
+```
+⚠️ Performance Alert
+Query exceeded performance threshold (12.3s > 10.0s)
+Slowest Agent: retrieval (8.5s)
+Consider optimizing the bottleneck or checking for issues.
+```
+
+#### 2. Source Attribution System
+
+**Location**: `src/bhagavad_gita_chatbot/ui/workflow.py:357-400`
+
+**Function**: `calculate_source_counts(verses: list) -> dict`
+
+**Features**:
+- Counts unique verses (by chapter.verse tuple)
+- Tracks total chunks retrieved
+- Groups commentaries by author
+- Calculates total unique authors
+
+**UI Integration** (`app.py:103-113`):
+```python
+source_counts = calculate_source_counts(retrieved_verses)
+response_parts.append(f"  - **Unique Verses**: {source_counts['unique_verses']}\n")
+response_parts.append(f"  - **Total Chunks**: {source_counts['total_chunks']}\n")
+
+if source_counts['by_author']:
+    author_list = [f"{count} from {author}"
+                   for author, count in source_counts['by_author'].items()]
+    response_parts.append(f"  - **Commentaries**: {', '.join(author_list)}\n")
+```
+
+**Example Output**:
+```
+- Verses Retrieved: 5
+  - Unique Verses: 3
+  - Total Chunks: 5
+  - Commentaries: 2 from Shankaracharya, 2 from Ramanuja, 1 from Swami Sivananda
+```
+
+#### 3. Similarity Score Display
+
+**Location**: `src/bhagavad_gita_chatbot/ui/workflow.py:403-492`
+
+**Functions**:
+- `extract_similarity_scores(verses: list) -> list`
+- `calculate_similarity_stats(verses: list) -> dict`
+- `format_similarity_score(score: float) -> str`
+
+**Features**:
+- Extracts similarity scores from retrieved verses
+- Calculates average, min, max, and high-confidence count
+- Formats scores with color-coded confidence indicators:
+  - 🟢 High: ≥85%
+  - 🟡 Medium: ≥70%
+  - 🔴 Low: <70%
+
+**UI Integration** (`app.py:135-140`):
+```python
+sim_stats = calculate_similarity_stats(retrieved_verses)
+response_parts.append(f"\n**Similarity Scores**:\n")
+response_parts.append(f"- **Average**: {format_similarity_score(sim_stats['avg'])}\n")
+response_parts.append(f"- **Range**: {format_similarity_score(sim_stats['min'])} - {format_similarity_score(sim_stats['max'])}\n")
+response_parts.append(f"- **High Confidence**: {sim_stats['high_confidence_count']}/{len(retrieved_verses)} verses\n")
+```
+
+**Example Output**:
+```
+Similarity Scores:
+- Average: 🟢 87%
+- Range: 🟡 75% - 🟢 92%
+- High Confidence: 3/5 verses
+```
+
+#### 4. Real-Time Metrics Dashboard
+
+**Location**: `src/bhagavad_gita_chatbot/ui/workflow.py:231-296`
+
+**Functions**:
+- `aggregate_session_metrics(session_data: list) -> dict`
+- `format_dashboard_message(metrics: dict, last_query: dict = None) -> str`
+
+**Features**:
+- Aggregates all queries in session
+- Tracks: total queries, avg response time, total tokens, slow queries
+- Updates in real-time after each query
+- Shows last query metrics separately
+
+**Dashboard Display**:
+```markdown
+# 📊 Session Metrics Dashboard
+
+## Overall Statistics
+- **Total Queries**: 15
+- **Average Response Time**: 4.23s
+- **Total Tokens Used**: 12,450
+- ⚠️ **Slow Queries** (>10s): 2
+
+## Last Query
+- **Response Time**: 3.8s
+- **Tokens**: 850
+- **Embedding Cache**: ✅ Hit
+- **Response Cache**: ❌ Miss
+```
+
+**Update Mechanism** (`app.py:220-223`):
+```python
+dashboard_msg_id = cl.user_session.get("dashboard_message_id")
+if dashboard_msg_id:
+    await cl.Message(content=dashboard_content, id=dashboard_msg_id).update()
+```
+
+#### 5. Metrics Export System
+
+**Location**: `src/bhagavad_gita_chatbot/ui/workflow.py:495-549`
+
+**Function**: `export_session_metrics(session_data: list, output_dir: str = "outputs") -> Path`
+
+**Features**:
+- Exports complete session metrics to JSON
+- Timestamp-based filename: `session_metrics_2025-10-13T14-30-45.json`
+- Includes summary + per-query details
+- Stores all metrics categories: timing, tokens, cache, confidence
+
+**Export Structure**:
+```json
+{
+  "exported_at": "2025-10-13T14:30:45.123456",
+  "session_id": "user_session_abc123",
+  "summary": {
+    "total_queries": 15,
+    "avg_response_time": 4.23,
+    "total_tokens": 12450,
+    "slow_queries": 2
+  },
+  "queries": [
+    {
+      "query": "What is karma yoga?",
+      "query_type": "thematic",
+      "total_time": 3.8,
+      "confidence_score": 0.92,
+      "verse_count": 5,
+      "metrics": {
+        "timing": {"classifier": 0.5, "retrieval": 1.2, "synthesis": 1.8, "validator": 0.3},
+        "tokens": {"classifier": {"prompt": 85, "completion": 45}, ...},
+        "cache": {"embedding_cache_status": "hit", "response_cache_status": "miss"}
+      }
+    },
+    ...
+  ]
+}
+```
+
+### Mock Workflow Design
+
+**Location**: `src/bhagavad_gita_chatbot/ui/workflow.py:552-904`
+
+**Purpose**: Simulate LangGraph agents without backend deployment
+
+**Architecture**:
+
+```python
+async def run_mock_workflow(query: str) -> dict:
+    """Simulates the complete LangGraph multi-agent workflow.
+
+    Agents simulated:
+    1. Classifier: Pattern matching for query type
+    2. Router: Route based on classification
+    3. Retrieval: Return mock verses with metadata
+    4. Synthesis: Template-based response generation
+    5. Validator: Calculate confidence scores
+
+    Returns complete state with _metrics tracking.
+    """
+```
+
+**State Schema** (matches real LangGraph state):
+```python
+{
+    # Input
+    "query": str,
+    "language": "en" | "hi",
+
+    # Classification
+    "query_type": "verse_lookup" | "thematic" | "philosophical",
+    "classification_confidence": float,
+
+    # Retrieval
+    "retrieved_verses": list[dict],
+    "verse_count": int,
+
+    # Synthesis
+    "response_text": str,
+    "citations": list[str],
+
+    # Validation
+    "confidence_score": float,
+
+    # Timing
+    "total_time": float,
+
+    # Metrics (Task 2.3)
+    "_metrics": {
+        "timing": {"classifier": 0.5, "router": 0.2, "retrieval": 1.2, ...},
+        "tokens": {"classifier": {"prompt": 85, "completion": 45}, ...},
+        "cache": {"embedding_cache_status": "hit", ...}
+    }
+}
+```
+
+**Agent Streaming** (`workflow.py:622-842`):
+
+Each agent step creates a Chainlit step for visualization:
+
+```python
+async with cl.Step(name="Classifier Agent", type="tool") as step:
+    step.output = f"**Query Type**: {query_type}\n**Confidence**: {confidence:.0%}"
+    await asyncio.sleep(agent_delay)  # Simulate processing
+```
+
+### Session Management
+
+**Location**: `src/bhagavad_gita_chatbot/ui/app.py`
+
+**Session State Variables**:
+```python
+# Initialization (@on_chat_start)
+cl.user_session.set("message_count", 0)
+cl.user_session.set("session_id", cl.user_session.get("id"))
+cl.user_session.set("query_history", [])        # For cache simulation
+cl.user_session.set("session_data", [])         # For dashboard aggregation
+cl.user_session.set("dashboard_message_id", msg.id)  # For dashboard updates
+```
+
+**Query Tracking**:
+```python
+# After each query (@on_message)
+session_data = cl.user_session.get("session_data", [])
+session_data.append(state)  # Complete state with metrics
+cl.user_session.set("session_data", session_data)
+```
+
+### Environment Configuration
+
+**Control Variable**: `ENABLE_CHAINLIT`
+
+**Location**: `src/bhagavad_gita_chatbot/ui/app.py:252-259`
+
+```python
+def is_chainlit_enabled() -> bool:
+    """Check if Chainlit UI is enabled via environment variable.
+
+    Returns:
+        True if Chainlit is enabled, False otherwise.
+    """
+    return os.getenv("ENABLE_CHAINLIT", "true").lower() in ("true", "1", "yes")
+```
+
+**Usage**:
+```bash
+# Enable (default)
+ENABLE_CHAINLIT=true chainlit run src/bhagavad_gita_chatbot/ui/app.py
+
+# Disable
+ENABLE_CHAINLIT=false python -m bhagavad_gita_chatbot.main
+```
+
+### Test Coverage
+
+**Location**: `tests/test_chainlit_ui.py`
+
+**Total Tests**: 31 tests across 5 categories
+
+1. **Basic Setup Tests** (9 tests):
+   - Import validation
+   - Handler existence
+   - Environment flag handling
+
+2. **Performance Alert Tests** (6 tests):
+   - Slow query detection (>10s)
+   - Fast query handling
+   - Slowest agent identification
+   - Missing data handling
+   - Input validation (TypeError, ValueError)
+
+3. **Source Counts Tests** (5 tests):
+   - Verse counting (unique vs. total)
+   - Commentary grouping by author
+   - Empty list handling
+   - Type validation
+   - Missing author field handling
+
+4. **Similarity Scores Tests** (4 tests):
+   - Score extraction
+   - Statistics calculation
+   - Formatting with confidence indicators
+   - Input validation
+
+5. **Metrics Export Tests** (3 tests):
+   - JSON file creation
+   - Complete metrics inclusion
+   - Timestamp filename generation
+
+**Test Results**: ✅ All 31 tests passing
+
+### File Structure
+
+```
+src/bhagavad_gita_chatbot/ui/
+├── __init__.py
+├── app.py              # Main Chainlit application
+│   ├── @on_chat_start    # Session initialization
+│   ├── @on_message       # Query handling
+│   ├── @on_chat_end      # Cleanup
+│   └── @on_settings_update
+└── workflow.py         # Mock workflow + metrics functions
+    ├── run_mock_workflow()           # Main workflow simulation
+    ├── check_performance_alert()     # Task 2.3.1
+    ├── calculate_source_counts()     # Task 2.3.2
+    ├── extract_similarity_scores()   # Task 2.3.3
+    ├── calculate_similarity_stats()  # Task 2.3.3
+    ├── format_similarity_score()     # Task 2.3.3
+    ├── export_session_metrics()      # Task 2.3.4
+    ├── aggregate_session_metrics()   # Dashboard
+    └── format_dashboard_message()    # Dashboard
+
+.chainlit/
+├── config.toml         # Chainlit configuration
+└── translations/       # i18n support (future)
+
+tests/
+├── test_chainlit_ui.py         # UI + metrics tests (31 tests)
+└── test_chainlit_workflow.py   # Workflow simulation tests
+```
+
+### Production vs. Development
+
+| Aspect | Development (Chainlit) | Production (Planned) |
+|--------|----------------------|---------------------|
+| **Workflow** | Mock simulation | Real LangGraph |
+| **Agents** | Template-based | LLM-powered |
+| **Data** | Mock verses | Real vector DB |
+| **Streaming** | Simulated delays | Real agent execution |
+| **Metrics** | Full tracking | Subset (performance-critical) |
+| **Purpose** | Testing, debugging, visualization | User-facing queries |
+| **Deployment** | Local only | Cloud + load balancing |
+
+### Limitations & Disclaimers
+
+**Explicitly stated in UI** (`app.py:39-41`):
+```markdown
+**⚠️ NOTICE: This is a development testing interface. Not production-ready.**
+```
+
+**Known Limitations**:
+1. Mock workflow doesn't connect to real LangGraph
+2. Retrieved verses are simulated (not from vector DB)
+3. Similarity scores are randomly generated
+4. Token counts are estimates
+5. Cache status is simulated based on query history
+6. No authentication or rate limiting
+7. Single-user session management
+8. No data persistence beyond session
+
+**Future Enhancements** (out of scope for Task 2.3):
+- Real LangGraph integration toggle
+- Multi-user session management
+- Persistent metrics storage
+- Export to CSV/Markdown formats
+- A/B testing interface
+- Custom theme support
+- Advanced filtering and search
+
+### Related Documentation
+
+- **Implementation**: Task 2.3 in `tasks/0001-subtasks-bhagavad-gita-chatbot.md`
+- **Code Review**: Grade A+ (2025-10-13)
+- **Reflection**: `analysis/reflection-current-session-2025-10-12.md`
+- **Test Coverage**: 31 tests, 100% pass rate
+- **Commit**: `08b0856` (2025-10-13)
+
 ---
 
 **Document Version**: 1.0

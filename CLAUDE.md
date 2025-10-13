@@ -113,6 +113,151 @@ def calculate_total(items: list[int] | None) -> int:
 - Clean: "REFACTOR phase. Improve code, keep tests green."
 
 Always state current phase before any action.
+
+### Defensive Function Design Template:
+All functions should follow this 5-step pattern for robustness:
+
+```python
+def function_name(arg: Type, optional: Type = default) -> ReturnType:
+    """Brief description of what the function does.
+
+    Args:
+        arg: Description of argument
+        optional: Description of optional argument
+
+    Returns:
+        Description of return value
+
+    Raises:
+        TypeError: When type validation fails
+        ValueError: When value validation fails
+    """
+    # Step 1: Type checking (defensive)
+    if not isinstance(arg, ExpectedType):
+        raise TypeError("arg must be ExpectedType")
+
+    # Step 2: Input validation (defensive)
+    if arg < 0:
+        raise ValueError("arg must be non-negative")
+
+    # Step 3: Edge case handling
+    if len(arg) == 0:
+        return default_value
+
+    # Step 4: Main logic (the actual work)
+    result = process(arg)
+
+    # Step 5: Return
+    return result
+```
+
+**Example from Task 2.3** (`check_performance_alert` in `workflow.py:301-344`):
+```python
+def check_performance_alert(state: dict[str, Any], threshold: float = 10.0) -> dict[str, Any]:
+    """Check if query exceeds performance threshold and identify bottleneck.
+
+    Args:
+        state: Workflow state with timing metrics
+        threshold: Time threshold in seconds (default: 10.0)
+
+    Returns:
+        Alert dictionary with is_slow flag and details
+
+    Raises:
+        TypeError: If state is not a dict
+        ValueError: If threshold is negative
+    """
+    # Step 1: Type checking
+    if not isinstance(state, dict):
+        raise TypeError("state must be a dict")
+    if threshold < 0:
+        raise ValueError("threshold must be non-negative")
+
+    # Step 2: Get total time (with safe default)
+    total_time = state.get("total_time", 0.0)
+
+    # Step 3: Main logic
+    is_slow = total_time > threshold
+    alert = {
+        "is_slow": is_slow,
+        "threshold": threshold,
+        "total_time": total_time,
+    }
+
+    if is_slow:
+        alert["message"] = f"Query exceeded threshold ({total_time:.1f}s > {threshold}s)"
+        timing = state.get("_metrics", {}).get("timing", {})
+        if timing:
+            slowest_agent = max(timing.items(), key=lambda x: x[1])
+            alert["slowest_agent"] = slowest_agent[0]
+            alert["slowest_time"] = slowest_agent[1]
+    else:
+        alert["message"] = f"Query completed within threshold ({total_time:.1f}s ≤ {threshold}s)"
+
+    # Step 4: Return
+    return alert
+```
+
+### Test Naming Convention:
+Use the pattern `test_should_[result]_when_[condition]()` for clarity:
+
+**Pattern**: `test_should_[expected_result]_when_[condition_or_input]()`
+
+**Benefits**:
+- Reads like a specification: "Test should [do what] when [under what circumstances]"
+- Makes test intent immediately clear
+- Groups related tests alphabetically
+- Easy to identify missing test cases
+
+**Examples from Task 2.3** (`test_chainlit_ui.py`):
+
+```python
+# Testing expected behavior
+def test_should_detect_slow_query_when_exceeds_10s() -> None:
+    """Test that queries over 10s trigger performance alert."""
+    state = {"total_time": 12.5}
+    alert = check_performance_alert(state)
+    assert alert["is_slow"] is True
+
+def test_should_not_alert_when_query_under_10s() -> None:
+    """Test that fast queries don't trigger alert."""
+    state = {"total_time": 7.3}
+    alert = check_performance_alert(state)
+    assert alert["is_slow"] is False
+
+# Testing error conditions
+def test_should_raise_error_for_invalid_state_type() -> None:
+    """Test that invalid state type raises TypeError."""
+    with pytest.raises(TypeError, match="state must be a dict"):
+        check_performance_alert("not a dict")
+
+def test_should_raise_error_for_negative_threshold() -> None:
+    """Test that negative threshold raises ValueError."""
+    state = {"total_time": 5.0}
+    with pytest.raises(ValueError, match="threshold must be non-negative"):
+        check_performance_alert(state, threshold=-1.0)
+
+# Testing edge cases
+def test_should_handle_empty_verses_list() -> None:
+    """Test handling of empty retrieval results."""
+    counts = calculate_source_counts([])
+    assert counts["unique_verses"] == 0
+    assert counts["total_chunks"] == 0
+
+def test_should_handle_missing_total_time() -> None:
+    """Test handling of state without total_time."""
+    state = {}
+    alert = check_performance_alert(state)
+    assert alert["is_slow"] is False
+    assert alert["total_time"] == 0.0
+```
+
+**Anti-patterns to avoid**:
+- ❌ `test_performance()` - Too vague
+- ❌ `test_1()` - No context
+- ❌ `test_check_performance_alert_function()` - Describes implementation, not behavior
+- ✅ `test_should_detect_slow_query_when_exceeds_10s()` - Clear expectation and condition
+
 2. **Parallel Execution**: Use Claude's Task tool for independent operations
 3. **Clear Specifications**: Document requirements thoroughly before coding
 4. **Quality First**: Ruff formatting, type hints, comprehensive tests
