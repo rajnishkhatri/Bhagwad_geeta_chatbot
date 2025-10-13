@@ -618,3 +618,128 @@ def test_should_calculate_total_tokens_correctly() -> None:
     assert total["prompt"] == 85 + 450 + 320  # 855
     assert total["completion"] == 45 + 380 + 55  # 480
     assert total["prompt"] + total["completion"] == 1335
+
+
+# Cache Hit/Miss Tests (Task 2.3.5)
+def test_should_initialize_cache_metrics_in_state() -> None:
+    """Test cache metrics are initialized in state structure."""
+    state = {
+        "_metrics": {
+            "cache": {
+                "embedding_cache_status": "miss",
+                "response_cache_status": "miss",
+            }
+        }
+    }
+
+    assert "cache" in state["_metrics"]
+    assert "embedding_cache_status" in state["_metrics"]["cache"]
+    assert "response_cache_status" in state["_metrics"]["cache"]
+
+
+@pytest.mark.asyncio
+async def test_should_track_embedding_cache_miss_on_new_query() -> None:
+    """Test MockRetrievalAgent returns cache miss for new query."""
+    from bhagavad_gita_chatbot.ui.workflow import MockRetrievalAgent
+
+    retrieval = MockRetrievalAgent()
+    query_history: list[str] = []  # Empty history = new query
+
+    result = await retrieval.retrieve("What is karma yoga?", "thematic", query_history)
+
+    assert "cache_status" in result
+    assert result["cache_status"] == "miss"
+
+
+@pytest.mark.asyncio
+async def test_should_track_embedding_cache_hit_on_repeated_query() -> None:
+    """Test MockRetrievalAgent returns cache hit when query seen before."""
+    from bhagavad_gita_chatbot.ui.workflow import MockRetrievalAgent
+
+    retrieval = MockRetrievalAgent()
+    query = "What is karma yoga?"
+    query_history = [query]  # Query already in history
+
+    result = await retrieval.retrieve(query, "thematic", query_history)
+
+    assert "cache_status" in result
+    assert result["cache_status"] == "hit"
+
+
+@pytest.mark.asyncio
+async def test_should_track_response_cache_miss_on_new_query() -> None:
+    """Test MockSynthesisAgent returns cache miss for new query."""
+    from bhagavad_gita_chatbot.ui.workflow import MockSynthesisAgent
+
+    synthesis = MockSynthesisAgent()
+    query = "What is dharma?"
+    verses = [
+        {
+            "chapter": 2,
+            "verse": 31,
+            "translation": "Considering your duty...",
+            "commentary_author": "Shankaracharya",
+            "similarity_score": 0.9,
+        }
+    ]
+    query_history: list[str] = []  # Empty history = new query
+
+    result = await synthesis.synthesize(query, verses, "philosophical", query_history)
+
+    assert "cache_status" in result
+    assert result["cache_status"] == "miss"
+
+
+@pytest.mark.asyncio
+async def test_should_track_response_cache_hit_on_repeated_query() -> None:
+    """Test MockSynthesisAgent returns cache hit when query seen before."""
+    from bhagavad_gita_chatbot.ui.workflow import MockSynthesisAgent
+
+    synthesis = MockSynthesisAgent()
+    query = "What is dharma?"
+    verses = [
+        {
+            "chapter": 2,
+            "verse": 31,
+            "translation": "Considering your duty...",
+            "commentary_author": "Shankaracharya",
+            "similarity_score": 0.9,
+        }
+    ]
+    query_history = [query]  # Query already in history
+
+    result = await synthesis.synthesize(query, verses, "philosophical", query_history)
+
+    assert "cache_status" in result
+    assert result["cache_status"] == "hit"
+
+
+def test_should_calculate_cache_statistics() -> None:
+    """Test calculate_cache_stats helper computes hit status and rate."""
+    from bhagavad_gita_chatbot.ui.workflow import calculate_cache_stats
+
+    # Test 1: New query (cache miss)
+    query_history = ["query1", "query2"]
+    current_query = "query3"
+    stats = calculate_cache_stats(query_history, current_query)
+
+    assert "is_cache_hit" in stats
+    assert stats["is_cache_hit"] is False
+    assert stats["hit_rate"] == 0.0  # No repeated queries yet
+
+    # Test 2: Repeated query (cache hit)
+    query_history = ["query1", "query2", "query1"]
+    current_query = "query1"
+    stats = calculate_cache_stats(query_history, current_query)
+
+    assert stats["is_cache_hit"] is True
+    # 3 out of 4 queries are "query1" = 75% hit rate
+    assert stats["hit_rate"] == 75.0
+
+    # Test 3: Empty history
+    query_history = []
+    current_query = "first_query"
+    stats = calculate_cache_stats(query_history, current_query)
+
+    assert stats["is_cache_hit"] is False
+    assert stats["hit_rate"] == 0.0

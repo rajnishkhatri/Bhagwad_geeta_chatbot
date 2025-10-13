@@ -25,6 +25,7 @@ async def on_chat_start() -> None:
     # Initialize session state
     cl.user_session.set("message_count", 0)
     cl.user_session.set("session_id", cl.user_session.get("id"))
+    cl.user_session.set("query_history", [])  # Track queries for cache simulation
 
     # Display welcome message
     welcome_message = """# 🕉️ Bhagavad Gita Chatbot - Development Testing Interface
@@ -123,6 +124,28 @@ async def on_message(message: cl.Message) -> None:
             if "validator" in tokens:
                 t = tokens["validator"]
                 response_parts.append(f"- **Validator**: {t['prompt'] + t['completion']} tokens\n")
+
+        # Add cache performance section
+        if state.get("_metrics") and state["_metrics"].get("cache"):
+            cache = state["_metrics"]["cache"]
+
+            response_parts.append("\n### 💾 Cache Performance\n")
+
+            # Embedding cache
+            embedding_status = cache.get("embedding_cache_status", "unknown")
+            embedding_icon = "✅ Hit" if embedding_status == "hit" else "❌ Miss"
+            response_parts.append(f"- **Embedding Cache**: {embedding_icon}\n")
+
+            # Response cache
+            response_status = cache.get("response_cache_status", "unknown")
+            response_icon = "✅ Hit" if response_status == "hit" else "❌ Miss"
+            response_parts.append(f"- **Response Cache**: {response_icon}\n")
+
+            # Session statistics
+            query_history = cl.user_session.get("query_history", [])
+            total_queries = len(query_history)
+            if total_queries > 0:
+                response_parts.append(f"- **Session Queries**: {total_queries}\n")
 
         if state.get("citations"):
             response_parts.append(f"\n**Citations**: {', '.join(state['citations'])}\n")

@@ -162,6 +162,42 @@ def calculate_total_tokens(token_metrics: dict[str, dict[str, int]]) -> dict[str
     return {"prompt": total_prompt, "completion": total_completion}
 
 
+def calculate_cache_stats(query_history: list[str], current_query: str) -> dict[str, Any]:
+    """Calculate cache statistics based on query history.
+
+    Args:
+        query_history: List of previously seen queries
+        current_query: Current query being processed
+
+    Returns:
+        Dict with cache hit/miss status and hit rate
+
+    Raises:
+        TypeError: If query_history is not a list
+    """
+    # Defensive coding: Type check
+    if query_history is None:
+        query_history = []
+    if not isinstance(query_history, list):
+        raise TypeError("query_history must be a list")
+
+    # Check if current query was seen before
+    is_hit = current_query in query_history
+
+    # Calculate hit rate (percentage of queries that were hits)
+    total_queries = len(query_history) + 1  # Include current query
+    hit_count = query_history.count(current_query)
+    if is_hit:
+        hit_count += 1
+    hit_rate = (hit_count / total_queries) * 100 if total_queries > 0 else 0.0
+
+    return {
+        "is_cache_hit": is_hit,
+        "hit_rate": hit_rate,
+        "total_queries": total_queries,
+    }
+
+
 # Mock agent implementations for UI testing
 class MockClassifierAgent:
     """Mock classifier agent for testing Chainlit UI visualization."""
@@ -205,12 +241,13 @@ class MockClassifierAgent:
 class MockRetrievalAgent:
     """Mock retrieval agent for testing Chainlit UI visualization."""
 
-    async def retrieve(self, query: str, query_type: str) -> dict[str, Any]:
+    async def retrieve(self, query: str, query_type: str, query_history: list[str] | None = None) -> dict[str, Any]:
         """Retrieve relevant verses and return mock results.
 
         Args:
             query: User query text
             query_type: Classification type from classifier
+            query_history: List of previously seen queries for cache simulation
 
         Returns:
             Retrieved verses with metadata
@@ -269,10 +306,20 @@ class MockRetrievalAgent:
                 },
             ]
 
+        # Simulate embedding cache
+        if query_history is None:
+            query_history = []
+
+        if query in query_history:
+            cache_status = "hit"  # Embeddings cached
+        else:
+            cache_status = "miss"  # Generate fresh embeddings
+
         return {
             "verses": verses,
             "verse_count": len(verses),
             "retrieval_time": 0.8,
+            "cache_status": cache_status,
         }
 
 
@@ -280,7 +327,7 @@ class MockSynthesisAgent:
     """Mock synthesis agent for testing Chainlit UI visualization."""
 
     async def synthesize(
-        self, query: str, verses: list[dict[str, Any]], query_type: str
+        self, query: str, verses: list[dict[str, Any]], query_type: str, query_history: list[str] | None = None
     ) -> dict[str, Any]:
         """Synthesize response from retrieved verses.
 
@@ -288,6 +335,7 @@ class MockSynthesisAgent:
             query: User query text
             verses: Retrieved verses with metadata
             query_type: Classification type
+            query_history: List of previously seen queries for cache simulation
 
         Returns:
             Synthesized response with citations
@@ -329,12 +377,22 @@ class MockSynthesisAgent:
 
             confidence = 0.92  # High confidence when verses found
 
+        # Simulate response cache
+        if query_history is None:
+            query_history = []
+
+        if query in query_history:
+            cache_status = "hit"  # Response cached
+        else:
+            cache_status = "miss"  # Synthesize fresh response
+
         return {
             "response": response,
             "citations": citations,
             "synthesis_time": 1.0,
             "confidence": confidence,
             "tokens": {"prompt": 450, "completion": 380},  # Higher token usage for response generation
+            "cache_status": cache_status,
         }
 
     async def synthesize_streaming(
@@ -576,11 +634,17 @@ graph LR
             await asyncio.sleep(0.5)
             substep.output = f"✓ Searched vector database (query_type: {state['query_type']})"
 
+        # Get query history for cache simulation
+        query_history = cl.user_session.get("query_history", [])
+
         retrieval = MockRetrievalAgent()
-        result = await retrieval.retrieve(query, state["query_type"])
+        result = await retrieval.retrieve(query, state["query_type"], query_history)
 
         state["retrieved_verses"] = result["verses"]
         state["verse_count"] = result["verse_count"]
+
+        # Track cache status
+        state["_metrics"]["cache"]["embedding_cache_status"] = result.get("cache_status", "miss")
 
         # Track timing
         step_end = datetime.now()
@@ -619,7 +683,7 @@ graph LR
             substep.output = "✓ Generated response using GPT-4 (mock)"
 
         synthesis = MockSynthesisAgent()
-        result = await synthesis.synthesize(query, state["retrieved_verses"], state["query_type"])
+        result = await synthesis.synthesize(query, state["retrieved_verses"], state["query_type"], query_history)
 
         state["response_text"] = result["response"]
         state["citations"] = result["citations"]
@@ -627,6 +691,14 @@ graph LR
 
         # Calculate retrieval confidence from retrieved verses
         state["retrieval_confidence"] = calculate_average_similarity(state.get("retrieved_verses", []))
+
+        # Track cache status
+        state["_metrics"]["cache"]["response_cache_status"] = result.get("cache_status", "miss")
+
+        # Add current query to history (after processing)
+        if query not in query_history:
+            query_history.append(query)
+            cl.user_session.set("query_history", query_history)
 
         # Track tokens
         state["_metrics"]["tokens"]["synthesis"] = result.get("tokens", {})
