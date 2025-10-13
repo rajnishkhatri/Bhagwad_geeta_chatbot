@@ -1,11 +1,19 @@
 """Tests for query classification with regex and LLM fallback."""
 
+import os
+
 import pytest
 from langchain_anthropic import ChatAnthropic
 from pydantic import ValidationError
 
 from bhagavad_gita_chatbot.agents.classifier import QueryClassifier
 from bhagavad_gita_chatbot.agents.models import QueryClassification
+from tests.fixtures.mock_llm import MockChatAnthropic, create_mock_llm
+
+# Marker for tests that require API keys
+requires_api_key = pytest.mark.skipif(
+    not os.getenv("ANTHROPIC_API_KEY"), reason="ANTHROPIC_API_KEY not set - skipping integration test"
+)
 
 
 class TestQueryClassificationModel:
@@ -158,6 +166,86 @@ class TestQueryClassifierRegex:
         assert result.confidence >= 0.9
 
 
+class TestQueryClassifierLLMMocked:
+    """Test LLM classification with mocked responses (fast, no API calls)."""
+
+    @pytest.fixture
+    def mock_llm(self):
+        """Create mock LLM for testing."""
+        return create_mock_llm()
+
+    @pytest.fixture
+    def classifier_with_mock(self, mock_llm):
+        """Create classifier with mocked LLM."""
+        return QueryClassifier(llm=mock_llm)
+
+    def test_should_classify_philosophical_query_when_using_mock_llm(self, classifier_with_mock):
+        """Test mock LLM classifies philosophical query correctly."""
+        result = classifier_with_mock.classify_llm("Tell me how to find inner peace")
+
+        assert result.query_type == "philosophical"
+        assert result.confidence > 0.8
+        assert len(result.reasoning) > 0
+        assert result.patterns_matched == []  # LLM doesn't use patterns
+
+    def test_should_classify_verse_lookup_when_using_mock_llm(self, classifier_with_mock):
+        """Test mock LLM classifies verse lookup correctly."""
+        result = classifier_with_mock.classify_llm("I want to read the verse about doing your duty without attachment")
+
+        assert result.query_type == "verse_lookup"
+        assert result.confidence > 0.8
+        assert len(result.reasoning) > 0
+
+    def test_should_classify_thematic_query_when_using_mock_llm(self, classifier_with_mock):
+        """Test mock LLM classifies thematic query correctly."""
+        result = classifier_with_mock.classify_llm("Explain karma")
+
+        assert result.query_type == "thematic"
+        assert result.confidence > 0.8
+        assert "karma" in result.reasoning.lower() or "concept" in result.reasoning.lower()
+
+    def test_should_return_default_for_unknown_query_when_using_mock(self, classifier_with_mock):
+        """Test mock LLM returns default classification for unknown queries."""
+        result = classifier_with_mock.classify_llm("Some completely unknown random query xyz123")
+
+        # Should return default response
+        assert result.query_type in ["verse_lookup", "thematic", "philosophical"]
+        assert 0.0 <= result.confidence <= 1.0
+        assert len(result.reasoning) > 0
+
+    def test_should_use_mock_llm_in_unified_classify_when_low_confidence(self, classifier_with_mock):
+        """Test that unified classify() uses mock LLM for fallback."""
+        # Query with low regex confidence
+        result = classifier_with_mock.classify("Help me with life purpose", use_llm_fallback=True)
+
+        # Should have used LLM (mock) for this query
+        assert result.query_type == "philosophical"
+        assert result.confidence > 0.0
+
+    def test_mock_llm_should_be_fast(self, classifier_with_mock):
+        """Test that mock LLM is fast (< 10ms)."""
+        import time
+
+        start = time.time()
+        for _ in range(10):
+            classifier_with_mock.classify_llm("What is dharma?")
+        elapsed = time.time() - start
+
+        # 10 classifications should take < 10ms total (< 1ms each)
+        assert elapsed < 0.01  # 10ms total
+
+    def test_mock_llm_should_be_deterministic(self, classifier_with_mock):
+        """Test that mock LLM returns consistent results."""
+        query = "Explain the concept of attachment"
+
+        results = [classifier_with_mock.classify_llm(query) for _ in range(3)]
+
+        # All results should be identical
+        assert all(r.query_type == results[0].query_type for r in results)
+        assert all(r.confidence == results[0].confidence for r in results)
+        assert all(r.reasoning == results[0].reasoning for r in results)
+
+
 class TestQueryClassifierLLM:
     """Test LLM-based classification."""
 
@@ -166,6 +254,7 @@ class TestQueryClassifierLLM:
         """Create classifier with LLM."""
         return QueryClassifier()
 
+    @requires_api_key
     @pytest.mark.integration
     def test_should_classify_ambiguous_query_when_using_llm(self, classifier):
         """Test LLM classification for ambiguous query."""
@@ -177,6 +266,7 @@ class TestQueryClassifierLLM:
         assert len(result.reasoning) > 0
         assert result.patterns_matched == []  # LLM doesn't use patterns
 
+    @requires_api_key
     @pytest.mark.integration
     def test_should_classify_verse_lookup_when_using_llm(self, classifier):
         """Test LLM correctly identifies verse lookup."""
@@ -186,6 +276,7 @@ class TestQueryClassifierLLM:
         assert result.query_type == "verse_lookup"
         assert result.confidence >= 0.6
 
+    @requires_api_key
     @pytest.mark.integration
     def test_should_provide_reasoning_when_using_llm(self, classifier):
         """Test that LLM provides explanatory reasoning."""
@@ -235,6 +326,7 @@ class TestQueryClassifierUnified:
         assert result.query_type in ["verse_lookup", "thematic", "philosophical"]
         assert 0.0 <= result.confidence <= 1.0
 
+    @requires_api_key
     @pytest.mark.integration
     def test_should_achieve_high_accuracy_on_test_set(self, classifier):
         """Test classification accuracy on diverse test queries."""
@@ -278,6 +370,7 @@ class TestQueryClassifierPerformance:
         assert result.query_type == "verse_lookup"
         assert duration < 0.1, f"Regex classification took {duration:.4f}s (>100ms threshold)"
 
+    @requires_api_key
     @pytest.mark.integration
     @pytest.mark.slow
     def test_should_classify_llm_within_timeout(self, classifier):

@@ -3,6 +3,7 @@
 import tarfile
 import time
 from pathlib import Path
+from typing import List, Tuple
 
 import pytest
 from dotenv import load_dotenv
@@ -123,3 +124,56 @@ def backup_dir_with_10_backups(backup_dir, temp_db):
         backup_tool.create_backup(temp_db, backup_dir)
 
     return backup_dir
+
+
+# ==================== QueryClassifier Fixtures ====================
+
+
+@pytest.fixture
+def sample_queries() -> List[Tuple[str, str]]:
+    """Provide sample queries with expected classifications.
+
+    Returns:
+        List of (query, expected_type) tuples for testing
+    """
+    return [
+        # Verse lookup queries
+        ("Show me chapter 2 verse 47", "verse_lookup"),
+        ("What does BG 3.19 say?", "verse_lookup"),
+        ("Display Bhagavad Gita 4.18", "verse_lookup"),
+        # Thematic queries
+        ("What is karma yoga?", "thematic"),
+        ("Explain the concept of dharma", "thematic"),
+        ("Tell me about attachment", "thematic"),
+        # Philosophical queries
+        ("How do I deal with anxiety?", "philosophical"),
+        ("What should I do when confused?", "philosophical"),
+        ("Guide me through difficult decisions", "philosophical"),
+    ]
+
+
+@pytest.fixture
+def mock_llm():
+    """Create mock LLM for testing without API calls.
+
+    Returns:
+        Mock LLM that returns predefined responses
+    """
+    from tests.fixtures.mock_llm import create_mock_llm
+
+    return create_mock_llm()
+
+
+@pytest.fixture
+def classifier_with_mock(mock_llm):
+    """Create QueryClassifier with mocked LLM.
+
+    Args:
+        mock_llm: Mock LLM fixture
+
+    Returns:
+        QueryClassifier configured with mock LLM for testing
+    """
+    from bhagavad_gita_chatbot.agents.classifier import QueryClassifier
+
+    return QueryClassifier(llm=mock_llm)
