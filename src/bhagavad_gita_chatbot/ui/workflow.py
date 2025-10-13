@@ -198,6 +198,106 @@ def calculate_cache_stats(query_history: list[str], current_query: str) -> dict[
     }
 
 
+def aggregate_session_metrics(session_data: list[dict[str, Any]]) -> dict[str, Any]:
+    """Aggregate metrics across all queries in session.
+
+    Args:
+        session_data: List of state dicts from each query
+
+    Returns:
+        Dict with aggregated session metrics
+
+    Raises:
+        TypeError: If session_data is not a list
+    """
+    # Defensive: Type check
+    if session_data is None:
+        session_data = []
+    if not isinstance(session_data, list):
+        raise TypeError("session_data must be a list")
+
+    if len(session_data) == 0:
+        return {
+            "total_queries": 0,
+            "avg_response_time": 0.0,
+            "avg_confidence": 0.0,
+            "total_tokens": 0,
+            "cache_hit_rate": 0.0,
+        }
+
+    # Calculate aggregates
+    total_queries = len(session_data)
+    avg_response_time = sum(s.get("total_time", 0) for s in session_data) / total_queries
+    avg_confidence = sum(s.get("confidence_score", 0) for s in session_data) / total_queries
+
+    # Sum tokens
+    total_tokens = 0
+    for state in session_data:
+        if "_metrics" in state and "tokens" in state["_metrics"]:
+            token_total = calculate_total_tokens(state["_metrics"]["tokens"])
+            total_tokens += token_total["prompt"] + token_total["completion"]
+
+    # Calculate cache hit rate
+    cache_hits = 0
+    cache_total = 0
+    for state in session_data:
+        if "_metrics" in state and "cache" in state["_metrics"]:
+            cache = state["_metrics"]["cache"]
+            if cache.get("embedding_cache_status") == "hit":
+                cache_hits += 1
+            cache_total += 1
+            if cache.get("response_cache_status") == "hit":
+                cache_hits += 1
+            cache_total += 1
+
+    cache_hit_rate = (cache_hits / cache_total * 100) if cache_total > 0 else 0.0
+
+    return {
+        "total_queries": total_queries,
+        "avg_response_time": avg_response_time,
+        "avg_confidence": avg_confidence,
+        "total_tokens": total_tokens,
+        "cache_hit_rate": cache_hit_rate,
+    }
+
+
+def format_dashboard_message(session_metrics: dict[str, Any], last_query_metrics: dict[str, Any] | None = None) -> str:
+    """Format dashboard message with session and last query metrics.
+
+    Args:
+        session_metrics: Aggregated session metrics
+        last_query_metrics: Metrics from most recent query (optional)
+
+    Returns:
+        Formatted Markdown string for dashboard
+    """
+    lines = ["# 📊 Session Metrics Dashboard\n\n"]
+
+    # Session statistics
+    lines.append("## 🔢 Session Statistics\n")
+    lines.append(f"- **Total Queries**: {session_metrics['total_queries']}\n")
+    lines.append(f"- **Average Response Time**: {session_metrics['avg_response_time']:.2f}s\n")
+    lines.append(f"- **Average Confidence**: {session_metrics['avg_confidence']:.0%}\n")
+    lines.append(f"- **Total Tokens Used**: {session_metrics['total_tokens']:,}\n")
+    lines.append(f"- **Cache Hit Rate**: {session_metrics['cache_hit_rate']:.1f}%\n")
+
+    # Last query details
+    if last_query_metrics:
+        lines.append("\n## 🔍 Last Query\n")
+        lines.append(f"- **Response Time**: {last_query_metrics.get('total_time', 0):.2f}s\n")
+        lines.append(f"- **Tokens**: {last_query_metrics.get('tokens', 0):,}\n")
+
+        cache = last_query_metrics.get("cache", {})
+        embedding_status = cache.get("embedding_cache_status", "unknown")
+        response_status = cache.get("response_cache_status", "unknown")
+        lines.append(f"- **Cache**: Embedding {'✅' if embedding_status == 'hit' else '❌'} | ")
+        lines.append(f"Response {'✅' if response_status == 'hit' else '❌'}\n")
+
+    lines.append("\n*Dashboard updates after each query*")
+
+    return "".join(lines)
+
+
 # Mock agent implementations for UI testing
 class MockClassifierAgent:
     """Mock classifier agent for testing Chainlit UI visualization."""

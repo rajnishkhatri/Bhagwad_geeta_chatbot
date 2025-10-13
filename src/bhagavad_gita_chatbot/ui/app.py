@@ -10,7 +10,11 @@ from typing import Optional
 import chainlit as cl
 from dotenv import load_dotenv
 
-from bhagavad_gita_chatbot.ui.workflow import calculate_total_tokens
+from bhagavad_gita_chatbot.ui.workflow import (
+    aggregate_session_metrics,
+    calculate_total_tokens,
+    format_dashboard_message,
+)
 
 # Load environment variables
 load_dotenv()
@@ -26,6 +30,7 @@ async def on_chat_start() -> None:
     cl.user_session.set("message_count", 0)
     cl.user_session.set("session_id", cl.user_session.get("id"))
     cl.user_session.set("query_history", [])  # Track queries for cache simulation
+    cl.user_session.set("session_data", [])  # Track all query states for dashboard
 
     # Display welcome message
     welcome_message = """# 🕉️ Bhagavad Gita Chatbot - Development Testing Interface
@@ -50,6 +55,13 @@ and visualize the multi-agent workflow in real-time.
 Ask me anything about the Bhagavad Gita!
 """
     await cl.Message(content=welcome_message).send()
+
+    # Create initial dashboard
+    initial_metrics = aggregate_session_metrics([])
+    dashboard_content = format_dashboard_message(initial_metrics)
+
+    dashboard_msg = await cl.Message(content=dashboard_content).send()
+    cl.user_session.set("dashboard_message_id", dashboard_msg.id)
 
 
 @cl.on_message
@@ -158,6 +170,33 @@ async def on_message(message: cl.Message) -> None:
 
         # Send response
         await cl.Message(content=final_response).send()
+
+        # Store state in session data for aggregation
+        session_data = cl.user_session.get("session_data", [])
+        session_data.append(state)
+        cl.user_session.set("session_data", session_data)
+
+        # Update dashboard with latest metrics
+        session_metrics = aggregate_session_metrics(session_data)
+
+        # Prepare last query metrics
+        last_query_metrics = {
+            "total_time": state.get("total_time", 0),
+            "tokens": 0,
+            "cache": state.get("_metrics", {}).get("cache", {}),
+        }
+
+        if state.get("_metrics") and state["_metrics"].get("tokens"):
+            token_total = calculate_total_tokens(state["_metrics"]["tokens"])
+            last_query_metrics["tokens"] = token_total["prompt"] + token_total["completion"]
+
+        dashboard_content = format_dashboard_message(session_metrics, last_query_metrics)
+
+        # Update existing dashboard message
+        dashboard_msg_id = cl.user_session.get("dashboard_message_id")
+        if dashboard_msg_id:
+            # Update the dashboard message with new content
+            await cl.Message(content=dashboard_content, id=dashboard_msg_id).update()
 
     except Exception as e:
         # Error handling

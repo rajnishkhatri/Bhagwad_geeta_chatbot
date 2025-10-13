@@ -743,3 +743,193 @@ def test_should_calculate_cache_statistics() -> None:
 
     assert stats["is_cache_hit"] is False
     assert stats["hit_rate"] == 0.0
+
+
+# Dashboard Metrics Tests (Task 2.3.6)
+def test_should_aggregate_session_metrics() -> None:
+    """Test aggregate_session_metrics calculates session-level statistics."""
+    from bhagavad_gita_chatbot.ui.workflow import aggregate_session_metrics
+
+    session_data = [
+        {
+            "total_time": 3.2,
+            "confidence_score": 0.95,
+            "_metrics": {
+                "tokens": {
+                    "classifier": {"prompt": 85, "completion": 45},
+                    "synthesis": {"prompt": 450, "completion": 380},
+                    "validator": {"prompt": 320, "completion": 55},
+                },
+                "cache": {
+                    "embedding_cache_status": "miss",
+                    "response_cache_status": "miss",
+                },
+            },
+        },
+        {
+            "total_time": 2.8,
+            "confidence_score": 0.92,
+            "_metrics": {
+                "tokens": {
+                    "classifier": {"prompt": 85, "completion": 45},
+                    "synthesis": {"prompt": 450, "completion": 380},
+                    "validator": {"prompt": 320, "completion": 55},
+                },
+                "cache": {
+                    "embedding_cache_status": "hit",
+                    "response_cache_status": "hit",
+                },
+            },
+        },
+    ]
+
+    metrics = aggregate_session_metrics(session_data)
+
+    assert "total_queries" in metrics
+    assert metrics["total_queries"] == 2
+    assert "avg_response_time" in metrics
+    assert abs(metrics["avg_response_time"] - 3.0) < 0.01  # (3.2 + 2.8) / 2 = 3.0
+    assert "avg_confidence" in metrics
+    assert abs(metrics["avg_confidence"] - 0.935) < 0.01  # (0.95 + 0.92) / 2 = 0.935
+    assert "total_tokens" in metrics
+    assert metrics["total_tokens"] == 2670  # 1335 * 2
+    assert "cache_hit_rate" in metrics
+    assert metrics["cache_hit_rate"] == 50.0  # 2 hits out of 4 total (2 misses, 2 hits)
+
+
+def test_should_calculate_average_response_time() -> None:
+    """Test averaging response times across multiple queries."""
+    from bhagavad_gita_chatbot.ui.workflow import aggregate_session_metrics
+
+    session_data = [
+        {"total_time": 3.2, "confidence_score": 0.95, "_metrics": {"tokens": {}, "cache": {}}},
+        {"total_time": 2.8, "confidence_score": 0.90, "_metrics": {"tokens": {}, "cache": {}}},
+        {"total_time": 3.5, "confidence_score": 0.88, "_metrics": {"tokens": {}, "cache": {}}},
+    ]
+
+    metrics = aggregate_session_metrics(session_data)
+
+    # Average: (3.2 + 2.8 + 3.5) / 3 = 9.5 / 3 ≈ 3.17
+    assert abs(metrics["avg_response_time"] - 3.17) < 0.01
+
+
+def test_should_calculate_total_session_tokens() -> None:
+    """Test summing tokens across multiple queries."""
+    from bhagavad_gita_chatbot.ui.workflow import aggregate_session_metrics
+
+    session_data = [
+        {
+            "total_time": 3.0,
+            "confidence_score": 0.95,
+            "_metrics": {
+                "tokens": {
+                    "classifier": {"prompt": 100, "completion": 50},
+                    "synthesis": {"prompt": 400, "completion": 300},
+                },
+                "cache": {},
+            },
+        },
+        {
+            "total_time": 2.5,
+            "confidence_score": 0.90,
+            "_metrics": {
+                "tokens": {
+                    "classifier": {"prompt": 90, "completion": 45},
+                    "synthesis": {"prompt": 380, "completion": 280},
+                },
+                "cache": {},
+            },
+        },
+    ]
+
+    metrics = aggregate_session_metrics(session_data)
+
+    # Query 1: 100+50+400+300 = 850
+    # Query 2: 90+45+380+280 = 795
+    # Total: 850 + 795 = 1645
+    assert metrics["total_tokens"] == 1645
+
+
+def test_should_calculate_cache_hit_rate() -> None:
+    """Test cache hit rate percentage calculation."""
+    from bhagavad_gita_chatbot.ui.workflow import aggregate_session_metrics
+
+    session_data = [
+        {
+            "total_time": 3.0,
+            "confidence_score": 0.95,
+            "_metrics": {
+                "tokens": {},
+                "cache": {
+                    "embedding_cache_status": "miss",
+                    "response_cache_status": "miss",
+                },
+            },
+        },
+        {
+            "total_time": 2.5,
+            "confidence_score": 0.90,
+            "_metrics": {
+                "tokens": {},
+                "cache": {
+                    "embedding_cache_status": "miss",
+                    "response_cache_status": "hit",
+                },
+            },
+        },
+        {
+            "total_time": 2.2,
+            "confidence_score": 0.92,
+            "_metrics": {
+                "tokens": {},
+                "cache": {
+                    "embedding_cache_status": "hit",
+                    "response_cache_status": "hit",
+                },
+            },
+        },
+    ]
+
+    metrics = aggregate_session_metrics(session_data)
+
+    # Total cache checks: 6 (2 per query * 3 queries)
+    # Hits: miss,miss + miss,hit + hit,hit = 0 + 1 + 2 = 3
+    # Hit rate: 3/6 = 50%
+    assert metrics["cache_hit_rate"] == 50.0
+
+
+def test_should_format_dashboard_content() -> None:
+    """Test format_dashboard_message creates proper Markdown."""
+    from bhagavad_gita_chatbot.ui.workflow import format_dashboard_message
+
+    session_metrics = {
+        "total_queries": 5,
+        "avg_response_time": 3.15,
+        "avg_confidence": 0.92,
+        "total_tokens": 6500,
+        "cache_hit_rate": 45.5,
+    }
+
+    last_query_metrics = {
+        "total_time": 2.8,
+        "tokens": 1350,
+        "cache": {
+            "embedding_cache_status": "hit",
+            "response_cache_status": "miss",
+        },
+    }
+
+    content = format_dashboard_message(session_metrics, last_query_metrics)
+
+    # Verify content includes all expected sections
+    assert "📊 Session Metrics Dashboard" in content
+    assert "Session Statistics" in content
+    assert "Total Queries**: 5" in content
+    assert "Average Response Time**: 3.15s" in content
+    assert "Average Confidence**: 92%" in content
+    assert "Total Tokens Used**: 6,500" in content
+    assert "Cache Hit Rate**: 45.5%" in content
+    assert "Last Query" in content
+    assert "Response Time**: 2.8" in content
+    assert "Tokens**: 1,350" in content
+    assert "Dashboard updates after each query" in content
