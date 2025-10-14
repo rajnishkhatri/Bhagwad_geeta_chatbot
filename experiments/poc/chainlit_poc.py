@@ -2,7 +2,7 @@
 
 import asyncio
 import logging
-from typing import NoReturn
+
 import chainlit as cl
 
 # Configure logging
