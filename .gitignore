@@ -194,3 +194,6 @@ htmlcov/
 ai-dev-tasks/
 WARP.md
 SCAFFOLD_NOTES.md
+
+# Chainlit auto-generated files
+.chainlit/.chainlit.toml

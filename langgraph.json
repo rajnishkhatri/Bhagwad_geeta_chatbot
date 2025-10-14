@@ -1,0 +1,7 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "bhagavad_gita_chatbot": "./src/bhagavad_gita_chatbot/agents/graph.py:graph"
+  },
+  "env": ".env"
+}

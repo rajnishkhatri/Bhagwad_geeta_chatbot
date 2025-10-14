@@ -103,7 +103,7 @@ async def on_message(message: cl.Message) -> None:
 
         # Build final response with agent execution results
         response_parts = [
-            f"# 📖 Response to: \"{user_query}\"\n",
+            f'# 📖 Response to: "{user_query}"\n',
             state.get("response_text", "No response generated."),
         ]
 
@@ -122,8 +122,8 @@ async def on_message(message: cl.Message) -> None:
             response_parts.append(f"  - **Total Chunks**: {source_counts['total_chunks']}\n")
 
             # Display author breakdown
-            if source_counts['by_author']:
-                author_list = [f"{count} from {author}" for author, count in source_counts['by_author'].items()]
+            if source_counts["by_author"]:
+                author_list = [f"{count} from {author}" for author, count in source_counts["by_author"].items()]
                 response_parts.append(f"  - **Commentaries**: {', '.join(author_list)}\n")
 
         response_parts.append(f"- **Faithfulness Score**: {state.get('confidence_score', 0):.0%}\n")
@@ -150,8 +150,12 @@ async def on_message(message: cl.Message) -> None:
             sim_stats = calculate_similarity_stats(retrieved_verses)
             response_parts.append("\n**Similarity Scores**:\n")
             response_parts.append(f"- **Average**: {format_similarity_score(sim_stats['avg'])}\n")
-            response_parts.append(f"- **Range**: {format_similarity_score(sim_stats['min'])} - {format_similarity_score(sim_stats['max'])}\n")
-            response_parts.append(f"- **High Confidence**: {sim_stats['high_confidence_count']}/{len(retrieved_verses)} verses\n")
+            response_parts.append(
+                f"- **Range**: {format_similarity_score(sim_stats['min'])} - {format_similarity_score(sim_stats['max'])}\n"
+            )
+            response_parts.append(
+                f"- **High Confidence**: {sim_stats['high_confidence_count']}/{len(retrieved_verses)} verses\n"
+            )
 
         # Add token usage section
         if state.get("_metrics") and state["_metrics"].get("tokens"):
@@ -200,9 +204,7 @@ async def on_message(message: cl.Message) -> None:
         if state.get("citations"):
             response_parts.append(f"\n**Citations**: {', '.join(state['citations'])}\n")
 
-        response_parts.append(
-            "\n*💡 Tip: Check the step details above to see how each agent processed your query.*"
-        )
+        response_parts.append("\n*💡 Tip: Check the step details above to see how each agent processed your query.*")
 
         final_response = "".join(response_parts)
 

@@ -289,7 +289,7 @@ def format_dashboard_message(session_metrics: dict[str, Any], last_query_metrics
     lines.append(f"- **Cache Hit Rate**: {session_metrics['cache_hit_rate']:.1f}%\n")
 
     # Performance alerts
-    slow_count = session_metrics.get('slow_queries', 0)
+    slow_count = session_metrics.get("slow_queries", 0)
     if slow_count > 0:
         lines.append(f"- ⚠️ **Slow Queries** (>10s): {slow_count}\n")
 
@@ -746,9 +746,7 @@ class MockSynthesisAgent:
             "cache_status": cache_status,
         }
 
-    async def synthesize_streaming(
-        self, query: str, verses: list[dict[str, Any]], query_type: str
-    ):
+    async def synthesize_streaming(self, query: str, verses: list[dict[str, Any]], query_type: str):
         """Synthesize response with token-by-token streaming.
 
         Args:
@@ -805,13 +803,9 @@ class MockSynthesisAgent:
         # Stream summary
         summary_parts = ["\n**Summary**: "]
         if query_type == "verse_lookup":
-            summary_parts.extend(
-                ["These ", "verses ", "directly ", "address ", "your ", "query."]
-            )
+            summary_parts.extend(["These ", "verses ", "directly ", "address ", "your ", "query."])
         elif query_type == "thematic":
-            summary_parts.extend(
-                ["These ", "verses ", "explore ", "the ", "thematic ", "concept."]
-            )
+            summary_parts.extend(["These ", "verses ", "explore ", "the ", "thematic ", "concept."])
         else:
             summary_parts.extend(["These ", "verses ", "provide ", "philosophical ", "guidance."])
 
@@ -918,14 +912,12 @@ async def run_mock_workflow(query: str) -> ChatbotState:
         step_end = datetime.now()
         state["_metrics"]["timing"]["classifier"] = (step_end - step_start).total_seconds()
 
-        step.output = f"""**Query Type**: {result['query_type']}
-**Confidence**: {result['confidence']:.0%}
-**Reasoning**: {result['reasoning']}"""
+        step.output = f"""**Query Type**: {result["query_type"]}
+**Confidence**: {result["confidence"]:.0%}
+**Reasoning**: {result["reasoning"]}"""
 
         # Update progress (1/5 complete)
-        await update_progress_message(
-            progress_msg, 1, 5, "Classifier", (datetime.now() - start_time).total_seconds()
-        )
+        await update_progress_message(progress_msg, 1, 5, "Classifier", (datetime.now() - start_time).total_seconds())
 
     # Step 2: Routing Decision (with custom routing diagram)
     async with cl.Step(name="🔀 Router", type="tool") as step:
@@ -940,7 +932,7 @@ async def run_mock_workflow(query: str) -> ChatbotState:
         routing_diagram = f"""
 ```mermaid
 graph LR
-    A[Classifier] -->|{state['query_type']}| B[Router]
+    A[Classifier] -->|{state["query_type"]}| B[Router]
     B --> C[Retrieval Agent]
     C --> D[Synthesis Agent]
     D --> E[Validator]
@@ -961,9 +953,7 @@ graph LR
 {routing_diagram}"""
 
         # Update progress (2/5 complete)
-        await update_progress_message(
-            progress_msg, 2, 5, "Router", (datetime.now() - start_time).total_seconds()
-        )
+        await update_progress_message(progress_msg, 2, 5, "Router", (datetime.now() - start_time).total_seconds())
 
     # Step 3: Retrieval (with nested steps)
     async with cl.Step(name="📚 Retrieval Agent", type="retrieval") as step:
@@ -1003,15 +993,13 @@ graph LR
         verse_list = "\n".join(
             [f"- Verse {v['chapter']}.{v['verse']} ({v['similarity_score']:.0%})" for v in result["verses"]]
         )
-        step.output = f"""**Retrieved Verses**: {result['verse_count']}
-**Retrieval Time**: {result['retrieval_time']:.2f}s
+        step.output = f"""**Retrieved Verses**: {result["verse_count"]}
+**Retrieval Time**: {result["retrieval_time"]:.2f}s
 
 {verse_list}"""
 
         # Update progress (3/5 complete)
-        await update_progress_message(
-            progress_msg, 3, 5, "Retrieval", (datetime.now() - start_time).total_seconds()
-        )
+        await update_progress_message(progress_msg, 3, 5, "Retrieval", (datetime.now() - start_time).total_seconds())
 
     # Step 4: Synthesis (with nested steps)
     async with cl.Step(name="✨ Synthesis Agent", type="llm") as step:
@@ -1057,15 +1045,13 @@ graph LR
         step_end = datetime.now()
         state["_metrics"]["timing"]["synthesis"] = (step_end - step_start).total_seconds()
 
-        step.output = f"""**Synthesis Time**: {result['synthesis_time']:.2f}s
-**Citations**: {len(result['citations'])}
+        step.output = f"""**Synthesis Time**: {result["synthesis_time"]:.2f}s
+**Citations**: {len(result["citations"])}
 
-{result['response'][:200]}..."""
+{result["response"][:200]}..."""
 
         # Update progress (4/5 complete)
-        await update_progress_message(
-            progress_msg, 4, 5, "Synthesis", (datetime.now() - start_time).total_seconds()
-        )
+        await update_progress_message(progress_msg, 4, 5, "Synthesis", (datetime.now() - start_time).total_seconds())
 
     # Step 5: Validation
     async with cl.Step(name="✅ Validator Agent", type="tool") as step:
@@ -1090,15 +1076,13 @@ graph LR
 
         issues_text = "\n".join([f"- {issue}" for issue in result["issues"]]) if result["issues"] else "None"
 
-        step.output = f"""**Faithfulness Score**: {result['faithfulness_score']:.0%}
-**Hallucination Detected**: {result['hallucination_detected']}
-**Validation Passed**: ✅ {result['validation_passed']}
+        step.output = f"""**Faithfulness Score**: {result["faithfulness_score"]:.0%}
+**Hallucination Detected**: {result["hallucination_detected"]}
+**Validation Passed**: ✅ {result["validation_passed"]}
 **Issues**: {issues_text}"""
 
         # Update progress (5/5 complete)
-        await update_progress_message(
-            progress_msg, 5, 5, "Validator", (datetime.now() - start_time).total_seconds()
-        )
+        await update_progress_message(progress_msg, 5, 5, "Validator", (datetime.now() - start_time).total_seconds())
 
     # Calculate total time
     end_time = datetime.now()
@@ -1113,9 +1097,9 @@ graph LR
         # Display warning message for slow queries
         alert_msg_content = f"""⚠️ **Performance Alert**
 
-{alert['message']}
+{alert["message"]}
 
-**Slowest Agent**: {alert.get('slowest_agent', 'N/A')} ({alert.get('slowest_time', 0):.2f}s)
+**Slowest Agent**: {alert.get("slowest_agent", "N/A")} ({alert.get("slowest_time", 0):.2f}s)
 
 Consider optimizing the bottleneck or checking for issues."""
         await cl.Message(content=alert_msg_content).send()

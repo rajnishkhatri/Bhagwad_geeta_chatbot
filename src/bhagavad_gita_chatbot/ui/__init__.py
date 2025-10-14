@@ -3,4 +3,4 @@
 This module provides the development testing interface for the chatbot.
 """
 
-__all__ = ["app"]
+__all__ = ["app", "mock_workflow"]

@@ -436,3 +436,299 @@ def test_should_create_filename_with_timestamp(tmp_path) -> None:
     assert "session_metrics" in filepath.name
     # Check ISO format timestamp in filename
     assert re.match(r".*\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}.*", filepath.name)
+
+
+# Phase 5: Mock Workflow Tests (using frozen schema types)
+
+
+@pytest.mark.asyncio
+async def test_should_classify_verse_lookup_when_bg_reference() -> None:
+    """Test classifier detects verse lookup queries."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_classifier_agent
+
+    result = await mock_classifier_agent("Show me BG 2.47")
+
+    assert result["query_type"] == "verse_lookup"
+    assert result["confidence"] >= 0.90
+    assert "verse" in result["reasoning"].lower() or "chapter" in result["reasoning"].lower()
+
+
+@pytest.mark.asyncio
+async def test_should_classify_thematic_when_what_is_query() -> None:
+    """Test classifier detects thematic queries."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_classifier_agent
+
+    result = await mock_classifier_agent("What is karma yoga?")
+
+    assert result["query_type"] == "thematic"
+    assert result["confidence"] >= 0.80
+    assert "thematic" in result["reasoning"].lower()
+
+
+@pytest.mark.asyncio
+async def test_should_classify_philosophical_when_how_do_i_query() -> None:
+    """Test classifier detects philosophical queries."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_classifier_agent
+
+    result = await mock_classifier_agent("How do I deal with anxiety?")
+
+    assert result["query_type"] == "philosophical"
+    assert result["confidence"] >= 0.75
+
+
+@pytest.mark.asyncio
+async def test_should_raise_error_when_classifier_gets_empty_query() -> None:
+    """Test classifier raises error for empty query."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_classifier_agent
+
+    with pytest.raises(ValueError, match="query must be non-empty"):
+        await mock_classifier_agent("")
+
+
+@pytest.mark.asyncio
+async def test_should_raise_error_when_classifier_gets_invalid_type() -> None:
+    """Test classifier raises error for non-string query."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_classifier_agent
+
+    with pytest.raises(TypeError, match="query must be a string"):
+        await mock_classifier_agent(123)  # type: ignore
+
+
+@pytest.mark.asyncio
+async def test_should_retrieve_specific_verse_when_verse_lookup() -> None:
+    """Test retrieval returns specific verse for verse lookup."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_retrieval_agent
+
+    classification = {"query_type": "verse_lookup", "confidence": 0.95, "reasoning": "test"}
+    verses = await mock_retrieval_agent("BG 2.47", classification)
+
+    assert len(verses) == 1
+    assert verses[0]["chapter"] == 2
+    assert verses[0]["verse"] == 47
+    assert verses[0]["type"] == "verse"
+
+
+@pytest.mark.asyncio
+async def test_should_retrieve_multiple_verses_when_thematic() -> None:
+    """Test retrieval returns multiple verses for thematic query."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_retrieval_agent
+
+    classification = {"query_type": "thematic", "confidence": 0.85, "reasoning": "test"}
+    verses = await mock_retrieval_agent("karma yoga", classification)
+
+    assert len(verses) >= 3
+    assert all(isinstance(v, dict) for v in verses)
+    assert all("chapter" in v and "verse" in v for v in verses)
+
+
+@pytest.mark.asyncio
+async def test_should_validate_verse_data_schema_compliance() -> None:
+    """Test retrieved verses conform to VerseData schema."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_retrieval_agent
+
+    classification = {"query_type": "thematic", "confidence": 0.85, "reasoning": "test"}
+    verses = await mock_retrieval_agent("duty", classification)
+
+    for verse in verses:
+        # Required fields
+        assert "chapter" in verse
+        assert "verse" in verse
+        assert "sanskrit" in verse
+        assert "transliteration" in verse
+        assert "english" in verse
+        assert "hindi" in verse
+        assert "similarity" in verse
+        assert "author" in verse
+        assert "type" in verse
+        assert "metadata" in verse
+
+        # Type validation
+        assert isinstance(verse["chapter"], int)
+        assert isinstance(verse["verse"], int)
+        assert isinstance(verse["sanskrit"], str)
+        assert isinstance(verse["transliteration"], str)
+        assert isinstance(verse["english"], str)
+        assert isinstance(verse["hindi"], str)
+        assert isinstance(verse["similarity"], float)
+        assert isinstance(verse["author"], str)
+        assert verse["type"] in ["verse", "commentary"]
+        assert isinstance(verse["metadata"], dict)
+
+
+@pytest.mark.asyncio
+async def test_should_raise_error_when_retrieval_gets_invalid_top_k() -> None:
+    """Test retrieval raises error for invalid top_k value."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_retrieval_agent
+
+    classification = {"query_type": "thematic", "confidence": 0.85, "reasoning": "test"}
+
+    with pytest.raises(ValueError, match="top_k must be between 1 and 20"):
+        await mock_retrieval_agent("test", classification, top_k=0)
+
+    with pytest.raises(ValueError, match="top_k must be between 1 and 20"):
+        await mock_retrieval_agent("test", classification, top_k=25)
+
+
+@pytest.mark.asyncio
+async def test_should_generate_coherent_response_with_citations() -> None:
+    """Test synthesis generates response with verse citations."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_synthesis_agent
+
+    verses = [
+        {
+            "chapter": 2,
+            "verse": 47,
+            "sanskrit": "कर्मण्येवाधिकारस्ते",
+            "transliteration": "karmaṇy-evādhikāras-te",
+            "english": "Your right is to work only",
+            "hindi": "केवल कर्म में अधिकार",
+            "similarity": 0.95,
+            "author": "Original Verse",
+            "type": "verse",
+            "metadata": {},
+        }
+    ]
+
+    response = await mock_synthesis_agent("What is karma yoga?", verses)
+
+    assert len(response) > 0
+    assert "BG 2.47" in response
+    assert "कर्मण्येवाधिकारस्ते" in response
+    assert "Your right is to work only" in response
+
+
+@pytest.mark.asyncio
+async def test_should_handle_empty_verses_in_synthesis() -> None:
+    """Test synthesis handles empty verse list gracefully."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_synthesis_agent
+
+    response = await mock_synthesis_agent("test query", [])
+
+    assert len(response) > 0
+    assert "couldn't find" in response.lower() or "apologize" in response.lower()
+
+
+@pytest.mark.asyncio
+async def test_should_raise_error_when_synthesis_gets_invalid_input() -> None:
+    """Test synthesis raises error for invalid inputs."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_synthesis_agent
+
+    with pytest.raises(TypeError, match="query must be a string"):
+        await mock_synthesis_agent(123, [])  # type: ignore
+
+    with pytest.raises(TypeError, match="verses must be a list"):
+        await mock_synthesis_agent("test", "not a list")  # type: ignore
+
+
+@pytest.mark.asyncio
+async def test_should_validate_response_with_high_confidence() -> None:
+    """Test validator returns high confidence for good responses."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_validator_agent
+
+    verses = [
+        {
+            "chapter": 2,
+            "verse": 47,
+            "sanskrit": "कर्मण्येवाधिकारस्ते",
+            "transliteration": "test",
+            "english": "test",
+            "hindi": "test",
+            "similarity": 0.95,
+            "author": "test",
+            "type": "verse",
+            "metadata": {},
+        }
+    ]
+
+    response = "Based on BG 2.47: कर्मण्येवाधिकारस्ते..."
+    confidence = await mock_validator_agent(response, verses)
+
+    assert confidence >= 0.85
+    assert confidence <= 1.0
+
+
+@pytest.mark.asyncio
+async def test_should_return_lower_confidence_when_no_verses() -> None:
+    """Test validator returns lower confidence when no verses provided."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_validator_agent
+
+    confidence = await mock_validator_agent("Some response without verses", [])
+
+    assert confidence < 0.85
+
+
+@pytest.mark.asyncio
+async def test_should_raise_error_when_validator_gets_invalid_input() -> None:
+    """Test validator raises error for invalid inputs."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import mock_validator_agent
+
+    with pytest.raises(TypeError, match="response must be a string"):
+        await mock_validator_agent(123, [])  # type: ignore
+
+    with pytest.raises(ValueError, match="response must be non-empty"):
+        await mock_validator_agent("", [])
+
+
+@pytest.mark.asyncio
+async def test_should_return_workflow_state_conforming_to_schema() -> None:
+    """Test complete workflow returns WorkflowState conforming to frozen schema."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import run_mock_workflow
+    from unittest.mock import AsyncMock, patch
+
+    # Mock Chainlit Step context manager
+    mock_step = AsyncMock()
+    mock_step.__aenter__ = AsyncMock(return_value=mock_step)
+    mock_step.__aexit__ = AsyncMock(return_value=None)
+
+    with patch("chainlit.Step", return_value=mock_step):
+        state = await run_mock_workflow("What is karma yoga?")
+
+    # Verify WorkflowState schema compliance
+    assert "query" in state
+    assert "language" in state
+    assert "classification" in state
+    assert "retrieved_verses" in state
+    assert "final_response" in state
+    assert "total_time" in state
+    assert "_metrics" in state
+
+    # Verify types
+    assert isinstance(state["query"], str)
+    assert state["language"] in ["en", "hi"]
+    assert isinstance(state["classification"], dict)
+    assert isinstance(state["retrieved_verses"], list)
+    assert isinstance(state["final_response"], str)
+    assert isinstance(state["total_time"], float)
+    assert isinstance(state["_metrics"], dict)
+
+    # Verify ClassificationResult
+    classification = state["classification"]
+    assert "query_type" in classification
+    assert "confidence" in classification
+    assert "reasoning" in classification
+    assert classification["query_type"] in ["verse_lookup", "thematic", "philosophical"]
+
+    # Verify AgentMetrics
+    metrics = state["_metrics"]
+    assert "timing" in metrics
+    assert "tokens" in metrics
+    assert "cache" in metrics
+    assert "confidence" in metrics
+
+
+@pytest.mark.asyncio
+async def test_should_raise_error_when_workflow_gets_empty_query() -> None:
+    """Test workflow raises error for empty query."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import run_mock_workflow
+
+    with pytest.raises(ValueError, match="query must be non-empty"):
+        await run_mock_workflow("")
+
+
+@pytest.mark.asyncio
+async def test_should_raise_error_when_workflow_gets_invalid_type() -> None:
+    """Test workflow raises error for non-string query."""
+    from src.bhagavad_gita_chatbot.ui.mock_workflow import run_mock_workflow
+
+    with pytest.raises(TypeError, match="query must be a string"):
+        await run_mock_workflow(123)  # type: ignore

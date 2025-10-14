@@ -145,24 +145,72 @@ The system will leverage LangGraph for multi-agent workflow orchestration, LangS
 
 23. The system **must** support conversation history with session management
 
+### Chainlit Development Interface
+
+24. The system **must** provide a Chainlit web interface for development testing with:
+    - Interactive chat interface with real-time message streaming
+    - Conversation history display with session management
+    - Source citations and verse references displayed inline with responses
+    - Language toggle between English and Hindi
+
+25. The system **must** display agent execution details in the Chainlit UI:
+    - Visual indicators showing which agent is currently active (Classifier → Retrieval → Synthesis → Validator)
+    - Real-time display of agent routing decisions and reasoning
+    - Intermediate steps and retrieved context from each agent
+    - Agent execution timeline with timestamps
+
+26. The system **must** display performance metrics in the Chainlit UI:
+    - Response time breakdown by agent and overall query
+    - Confidence scores for retrieval and synthesis
+    - Token usage statistics
+    - Cache hit/miss indicators
+
+27. The system **must** support A/B testing workflows in the Chainlit UI:
+    - Side-by-side comparison of responses from different LLM providers (Claude vs GPT-4)
+    - Side-by-side comparison of different prompt strategies
+    - Configuration selector for switching between LLM providers on-the-fly
+    - Response quality indicators for comparison
+
+28. The system **must** support evaluation testing through the Chainlit UI:
+    - Ability to load and run queries from Bhagavad-Gita-QA dataset
+    - Display expected vs. actual responses for evaluation queries
+    - Manual quality rating interface (1-5 scale) for subjective assessment
+    - Export evaluation results to JSON/CSV
+
+29. The system **must** implement session isolation without authentication:
+    - Each browser session maintains independent conversation state
+    - Session data cleared on browser close or manual reset
+    - No persistent user accounts or authentication
+    - Session ID generation for tracking and debugging
+
+30. The system **must** provide conversation export functionality:
+    - Export full conversation history with agent logs as JSON
+    - Export responses with citations as Markdown
+    - Export evaluation results with metrics
+
+31. The Chainlit interface **must** be marked as development-only:
+    - Display "Development Testing Interface" banner
+    - Include disclaimer that this is not production-ready
+    - Configuration flag to disable in production deployments
+
 ### Configuration & Deployment
 
-24. The system **must** support configurable LLM providers via environment variables:
+32. The system **must** support configurable LLM providers via environment variables:
     - Anthropic Claude (default)
     - OpenAI GPT-4
     - Other compatible providers
 
-25. The system **must** support configurable vector database backends:
+33. The system **must** support configurable vector database backends:
     - Chroma (default for development)
     - Pinecone (production)
     - Qdrant (alternative)
 
-26. The system **must** include embedding generation pipeline for:
+34. The system **must** include embedding generation pipeline for:
     - Initial knowledge base indexing
     - Incremental updates
     - Re-indexing with different embedding models
 
-27. The system **must** implement context-aware embedding generation:
+35. The system **must** implement context-aware embedding generation:
     - Verse embeddings include multilingual translations (Sanskrit, IAST, English, Hindi)
     - Commentary embeddings include verse context, author name, and content type in embedding text
     - Short chunks (<100 chars) are enriched with verse context
@@ -175,9 +223,10 @@ The system will leverage LangGraph for multi-agent workflow orchestration, LangS
 
 ## Non-Goals (Out of Scope)
 
-1. **Web Frontend**: This project focuses on backend/API only. Web UI is a separate project.
+1. **Production Web Frontend**: This project focuses on backend/API. A production-ready web UI with authentication, styling, and deployment is a separate project.
+   - **Exception**: Chainlit UI is included for development testing and debugging only, not for production deployment.
 
-2. **User Authentication**: No user accounts, authentication, or authorization in MVP.
+2. **User Authentication**: No user accounts, authentication, or authorization in MVP (including Chainlit development interface).
 
 3. **Personalization**: No user preference storage or personalized recommendations in MVP.
 
@@ -241,6 +290,11 @@ Response with Citations
   - Alternative: OpenAI text-embedding-3-large (requires English keyword enrichment for multilingual support)
   - Dimension: 1024 (multilingual-e5) / 3072 (OpenAI)
 - **API Framework**: FastAPI
+- **Development UI**: Chainlit for interactive testing and debugging
+  - Real-time agent execution visualization
+  - Session management and conversation export
+  - A/B testing interface for LLM comparison
+  - Development-only deployment (not for production)
 - **Testing**: Pytest with fixtures and mocks
 - **Language**: Python 3.9+
 
@@ -352,12 +406,38 @@ Response with Citations
   - Progress checkpointing for long-running generation
   - Estimated time: <45 minutes with multilingual-e5-large
 
+### Chainlit-LangGraph Integration
+
+- **Challenge**: Integrating Chainlit's UI framework with LangGraph's multi-agent architecture requires careful state management and visualization
+- **Solution**: Chainlit Streaming Integration Pattern
+  - **Agent State Streaming**: Use Chainlit's `@cl.step` decorator to wrap each LangGraph agent
+    - Each agent execution becomes a visual step in the UI
+    - Nested steps show sub-agent calls and reasoning
+  - **Message Streaming**: Stream LLM responses token-by-token using Chainlit's `cl.Message` with streaming
+  - **Context Injection**: Pass Chainlit session context through LangGraph state
+  - **Visualization**: Custom Chainlit elements for agent routing diagrams
+- **Session Isolation Strategy**:
+  - Use Chainlit's built-in session management (`cl.user_session`)
+  - Store LangGraph state per session in memory (ephemeral)
+  - Generate unique session IDs for debugging logs
+  - No database persistence (sessions cleared on browser close)
+- **A/B Testing Implementation**:
+  - Store LLM provider config in session state
+  - Chainlit UI toggle switches provider in real-time
+  - Side-by-side display using Chainlit's column layout
+  - Async execution of both providers with Promise.all pattern
+- **Performance Considerations**:
+  - WebSocket connection for real-time streaming
+  - Throttle agent state updates to prevent UI flooding
+  - Lazy-load evaluation dataset queries (paginated)
+
 ### Testing Strategy
 
 1. **Unit Tests**: Mock vector DB and LLM responses
 2. **Integration Tests**: Use test vector DB with sample data
 3. **Evaluation Tests**: Run on subset of Q&A dataset
 4. **Regression Tests**: Track metrics over time to prevent degradation
+5. **Chainlit UI Tests**: Test session isolation, streaming, and agent visualization
 
 ## Potential Challenges & Recommendations
 
@@ -449,6 +529,14 @@ Response with Citations
 2. **Coherence**: Responses are grammatically correct and logically structured
 3. **Contextual Appropriateness**: Philosophical guidance addresses user's actual concern
 
+### Development Efficiency Metrics (Chainlit UI)
+
+1. **Testing Velocity**: Average time to test a query change reduced by ≥50% compared to CLI/API testing
+2. **Debugging Efficiency**: Time to identify agent routing issues reduced by ≥60% with visual agent tracing
+3. **Evaluation Throughput**: Ability to manually review and rate ≥20 evaluation queries per hour through UI
+4. **Developer Adoption**: ≥80% of development testing done via Chainlit (measured by session logs)
+5. **A/B Testing Coverage**: ≥100 side-by-side LLM comparisons performed during development phase
+
 ### LangSmith Dashboards
 
 1. Agent decision pathways visualization
@@ -477,6 +565,16 @@ Response with Citations
 9. **Human Evaluation**: Should we include human reviewers for qualitative assessment of subset of responses?
 
 10. **Dataset Updates**: How will we handle updates to Gita datasets? (Versioning strategy needed)
+
+11. **Chainlit Deployment**: Should Chainlit UI be deployed to a shared development server or only run locally? (Recommendation: Local-only for MVP, optional shared dev server later)
+
+12. **Chainlit vs API Testing**: What percentage of testing should use Chainlit vs direct API calls? (Recommendation: 80% Chainlit for interactive testing, 20% API for automated tests)
+
+13. **Agent Visualization Depth**: How much agent internal state should be exposed in the UI? (Full trace vs. summary vs. configurable detail level)
+
+14. **Evaluation Dataset Selection**: Should Chainlit UI allow filtering Q&A dataset by chapter, language, or query type? (Recommendation: Yes, with preset filters)
+
+15. **Conversation Persistence**: Should Chainlit sessions be optionally saved to disk for later review? (Recommendation: Export-only, no automatic persistence)
 
 ---
 

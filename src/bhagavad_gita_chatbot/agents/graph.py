@@ -8,6 +8,7 @@ from langgraph.graph.message import add_messages
 from langsmith import traceable
 
 from bhagavad_gita_chatbot.agents.classifier import QueryClassifier
+from bhagavad_gita_chatbot.agents.retrieval import RetrievalAgent
 from bhagavad_gita_chatbot.agents.state import ChatbotState
 
 
@@ -67,21 +68,41 @@ def route_based_on_type(state: GraphState) -> str:
 
 @traceable(name="retrieve_verses_node", run_type="retriever")
 def retrieve_verses_node(state: GraphState) -> GraphState:
-    """Retrieve relevant verses from vector database.
+    """Retrieve relevant verses from vector database using RetrievalAgent.
 
     Args:
         state: Current graph state
 
     Returns:
         Updated state with retrieved verses
-    """
-    # TODO: Implement actual retrieval in Phase 3
-    # This is a placeholder that will be replaced with real Retrieval Agent
 
-    # For now, return empty results
+    Raises:
+        ValueError: If query or query_type not in state
+    """
+    # Validate state
+    if not state.get("query"):
+        raise ValueError("query not found in state")
+    if not state.get("query_type"):
+        raise ValueError("query_type not found in state")
+
+    # Initialize retrieval agent
+    retrieval_agent = RetrievalAgent()
+
+    # Retrieve verses
+    query = state["query"]
+    query_type = state["query_type"]
+
+    verses = retrieval_agent.retrieve(
+        query=query,
+        query_type=query_type,
+        top_k=5,
+        similarity_threshold=0.7,  # Filter low-quality results
+    )
+
+    # Update state
     return {
-        "retrieved_verses": [],
-        "verse_count": 0,
+        "retrieved_verses": verses,
+        "verse_count": len(verses),
     }
 
 

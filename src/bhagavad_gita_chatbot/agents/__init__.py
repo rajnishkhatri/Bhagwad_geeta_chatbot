@@ -10,5 +10,6 @@ This module implements the agent architecture:
 
 from bhagavad_gita_chatbot.agents.classifier import QueryClassifier
 from bhagavad_gita_chatbot.agents.models import QueryClassification
+from bhagavad_gita_chatbot.agents.retrieval import RetrievalAgent
 
-__all__ = ["QueryClassifier", "QueryClassification"]
+__all__ = ["QueryClassifier", "QueryClassification", "RetrievalAgent"]

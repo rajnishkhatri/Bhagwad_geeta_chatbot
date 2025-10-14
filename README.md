@@ -100,6 +100,26 @@ This chatbot provides intelligent answers about the Bhagavad Gita using:
 - **Multilingual Support**: English and Hindi queries and responses
 - **Faithful Responses**: Validator agent ensures responses align with original texts
 - **Comprehensive Evaluation**: Automated testing with accuracy, relevance, and faithfulness metrics
+- **Interactive UI**: Chainlit-based interface for real-time agent visualization and debugging
+
+### 🎨 New: Chainlit UI (Week 1 Complete!)
+
+Development testing interface with:
+- **Real-time Agent Visualization**: Watch each agent execute with live status updates
+- **Performance Dashboard**: Track response times, token usage, and cache hits
+- **Mock & Real Modes**: Test with simulated data or actual LangGraph agents
+- **Session Analytics**: Aggregate statistics across multiple queries
+- **Confidence Scoring**: Visual indicators for classification confidence
+
+```bash
+# Start the UI
+chainlit run src/bhagavad_gita_chatbot/ui/app.py -w
+
+# Or use uv
+uv run chainlit run src/bhagavad_gita_chatbot/ui/app.py -w
+```
+
+📚 **Documentation**: See [Chainlit UI Guide](docs/chainlit-ui-guide.md) for complete usage instructions.
 
 ## 🚀 Development with uv
 
@@ -178,8 +198,24 @@ Now take @MyFeature-PRD.md and create tasks using @generate-tasks.md
 Please start on task 1.1 and use @process-task-list.md
 ```
 
-## 📚 Resources
+## 📚 Documentation
 
+### User Guides
+- [Chainlit UI Guide](docs/chainlit-ui-guide.md) - Complete guide to using the interactive UI
+- [Quick Start](QUICKSTART.md) - Get started in 5 minutes
+- [LangSmith Quick Reference](LANGSMITH_QUICK_REFERENCE.md) - Common LangSmith operations
+
+### Developer Documentation
+- [API Reference](docs/api-reference.md) - Complete API documentation
+- [Developer Guide](docs/developer-guide.md) - Development workflows and TDD practices
+- [Contributing Guide](CONTRIBUTING.md) - How to contribute to the project
+
+### Integration & Deployment
+- [LangSmith Integration](docs/langsmith-integration.md) - Tracing and evaluation setup
+- [LangSmith Testing Guide](docs/langsmith-testing-guide.md) - Testing with LangSmith
+- [LangGraph Local Development](docs/langgraph-local-development.md) - Running LangGraph locally
+
+### Resources
 - [AI Dev Tasks Repository](https://github.com/snarktank/ai-dev-tasks)
 - [Compound Engineering Article](https://every.to/source-code/how-i-use-claude-code-to-ship-like-a-team-of-five)
 - [Claude Code Best Practices](https://www.anthropic.com/engineering/claude-code-best-practices)
