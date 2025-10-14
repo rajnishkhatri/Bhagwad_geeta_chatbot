@@ -9,6 +9,12 @@ from pydantic_settings import BaseSettings
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
+    # Workflow Configuration
+    workflow_mode: Literal["mock", "real"] = Field(
+        default="mock",
+        description="Workflow execution mode: 'mock' for UI testing with mock agents, 'real' for production LangGraph workflow"
+    )
+
     # LLM Provider Configuration
     llm_provider: Literal["anthropic", "openai"] = Field(default="openai")
 

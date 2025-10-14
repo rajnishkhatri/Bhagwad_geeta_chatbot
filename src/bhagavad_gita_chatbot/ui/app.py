@@ -5,11 +5,11 @@ the LangGraph multi-agent workflow. Not intended for production use.
 """
 
 import os
-from typing import Optional
 
 import chainlit as cl
 from dotenv import load_dotenv
 
+from bhagavad_gita_chatbot.core.config import get_settings
 from bhagavad_gita_chatbot.ui.workflow import (
     aggregate_session_metrics,
     calculate_similarity_stats,
@@ -17,10 +17,15 @@ from bhagavad_gita_chatbot.ui.workflow import (
     calculate_total_tokens,
     format_dashboard_message,
     format_similarity_score,
+    run_mock_workflow,
+    run_real_workflow,
 )
 
 # Load environment variables
 load_dotenv()
+
+# Load settings
+settings = get_settings()
 
 
 @cl.on_chat_start
@@ -35,10 +40,18 @@ async def on_chat_start() -> None:
     cl.user_session.set("query_history", [])  # Track queries for cache simulation
     cl.user_session.set("session_data", [])  # Track all query states for dashboard
 
-    # Display welcome message
-    welcome_message = """# 🕉️ Bhagavad Gita Chatbot - Development Testing Interface
+    # Display welcome message with workflow mode
+    mode_description = (
+        "**Mock Agents** (UI testing with simulated responses)"
+        if settings.workflow_mode == "mock"
+        else "**Real LangGraph Workflow** (production agents)"
+    )
+
+    welcome_message = f"""# 🕉️ Bhagavad Gita Chatbot - Development Testing Interface
 
 **⚠️ NOTICE: This is a development testing interface. Not production-ready.**
+
+**Workflow Mode**: {mode_description}
 
 Welcome! This interface allows you to interact with the Bhagavad Gita Chatbot
 and visualize the multi-agent workflow in real-time.
@@ -74,8 +87,6 @@ async def on_message(message: cl.Message) -> None:
     Args:
         message: The incoming message from the user.
     """
-    from bhagavad_gita_chatbot.ui.workflow import run_mock_workflow
-
     # Increment message count
     message_count = cl.user_session.get("message_count", 0)
     cl.user_session.set("message_count", message_count + 1)
@@ -83,9 +94,12 @@ async def on_message(message: cl.Message) -> None:
     # Get user query
     user_query = message.content
 
-    # Run mock workflow with agent visualization
+    # Run workflow based on mode
     try:
-        state = await run_mock_workflow(user_query)
+        if settings.workflow_mode == "mock":
+            state = await run_mock_workflow(user_query)
+        else:  # "real"
+            state = await run_real_workflow(user_query)
 
         # Build final response with agent execution results
         response_parts = [
@@ -134,7 +148,7 @@ async def on_message(message: cl.Message) -> None:
         # Add similarity scores if verses retrieved
         if retrieved_verses:
             sim_stats = calculate_similarity_stats(retrieved_verses)
-            response_parts.append(f"\n**Similarity Scores**:\n")
+            response_parts.append("\n**Similarity Scores**:\n")
             response_parts.append(f"- **Average**: {format_similarity_score(sim_stats['avg'])}\n")
             response_parts.append(f"- **Range**: {format_similarity_score(sim_stats['min'])} - {format_similarity_score(sim_stats['max'])}\n")
             response_parts.append(f"- **High Confidence**: {sim_stats['high_confidence_count']}/{len(retrieved_verses)} verses\n")

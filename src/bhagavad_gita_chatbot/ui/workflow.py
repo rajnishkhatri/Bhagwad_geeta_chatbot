@@ -705,7 +705,7 @@ class MockSynthesisAgent:
 
             verse_texts = []
             citations = []
-            for i, verse in enumerate(verses, 1):
+            for _i, verse in enumerate(verses, 1):
                 verse_ref = f"{verse['chapter']}.{verse['verse']}"
                 citations.append(verse_ref)
 
@@ -792,7 +792,7 @@ class MockSynthesisAgent:
             verse_ref = f"{verse['chapter']}.{verse['verse']}"
 
             verse_tokens = [
-                f"**Verse ",
+                "**Verse ",
                 f"{verse_ref}**: ",
                 f"{verse['translation']}\n",
                 f"*Commentary by {verse['commentary_author']}*\n",
@@ -838,7 +838,6 @@ class MockValidatorAgent:
 
         # Simple mock validation logic
         has_citations = bool(verses)
-        response_length = len(response)
 
         # Mock faithfulness score based on presence of citations
         if has_citations:
@@ -1123,5 +1122,88 @@ Consider optimizing the bottleneck or checking for issues."""
 
     # Remove progress message now that workflow is complete
     await progress_msg.remove()
+
+    return state
+
+
+async def run_real_workflow(query: str) -> ChatbotState:
+    """Run real LangGraph workflow with Chainlit step visualization.
+
+    Args:
+        query: User's query string
+
+    Returns:
+        ChatbotState with workflow results and metrics
+
+    Raises:
+        RuntimeError: If workflow execution fails
+    """
+    from bhagavad_gita_chatbot.agents.graph import graph
+
+    start_time = datetime.now()
+
+    # Initialize state
+    state: ChatbotState = {
+        "query": query,
+        "language": "en",
+        "_metrics": {
+            "timing": {},
+            "tokens": {},
+            "cache": {},
+        },
+    }
+
+    # Create progress message
+    progress_msg = await cl.Message(content="⏳ **Initializing workflow...**").send()
+
+    try:
+        # Execute graph with streaming
+        node_start_times = {}
+        async for event in graph.astream({"query": query, "language": "en"}):
+            # Event format: {"node_name": {output_dict}}
+            for node_name, output in event.items():
+                if not isinstance(output, dict):
+                    continue
+
+                # Track node start time
+                if node_name not in node_start_times:
+                    node_start_times[node_name] = datetime.now()
+
+                # Update state with node output
+                state.update(output)
+
+                # Create Chainlit step for node
+                async with cl.Step(name=f"🔵 {node_name}", type="tool") as step:
+                    await _throttler.throttle()
+
+                    step.input = {"query": query}
+
+                    # Format output for display
+                    output_text = json.dumps(output, indent=2, default=str)
+                    elapsed = (datetime.now() - node_start_times[node_name]).total_seconds()
+
+                    step.output = f"""```json\n{output_text}\n```\n\n⏱️ Elapsed: {elapsed:.2f}s"""
+
+                    # Track timing
+                    state["_metrics"]["timing"][node_name] = elapsed
+
+        # Calculate total time
+        end_time = datetime.now()
+        total_time = (end_time - start_time).total_seconds()
+        state["total_time"] = total_time
+
+        # Update progress message
+        progress_msg.content = f"✅ **Workflow completed in {total_time:.2f}s**"
+        await progress_msg.update()
+
+    except Exception as e:
+        # Error handling
+        error_msg = f"❌ **Workflow Error**: {str(e)}"
+        progress_msg.content = error_msg
+        await progress_msg.update()
+        raise RuntimeError(f"Real workflow execution failed: {e}") from e
+    finally:
+        # Remove progress message
+        await progress_msg.remove()
 
     return state
