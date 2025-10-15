@@ -13,6 +13,7 @@ from bhagavad_gita_chatbot.agents.context_tracker import ContextTracker, Convers
 from bhagavad_gita_chatbot.agents.models import QueryClassification
 from bhagavad_gita_chatbot.agents.retrieval import RetrievalAgent
 from bhagavad_gita_chatbot.agents.router import Router, RoutingDecision
+from bhagavad_gita_chatbot.agents.synthesis import SynthesisAgent, SynthesisResult
 
 __all__ = [
     "QueryClassifier",
@@ -22,4 +23,6 @@ __all__ = [
     "RoutingDecision",
     "ContextTracker",
     "ConversationTurn",
+    "SynthesisAgent",
+    "SynthesisResult",
 ]
