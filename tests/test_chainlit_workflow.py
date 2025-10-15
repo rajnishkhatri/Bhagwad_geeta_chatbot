@@ -7,10 +7,10 @@ without requiring a running Chainlit server.
 import pytest
 
 from bhagavad_gita_chatbot.ui.workflow import (
-    MockClassifierAgent,
     MockRetrievalAgent,
     MockSynthesisAgent,
     MockValidatorAgent,
+    RealClassifierAgent,
     StateUpdateThrottler,
 )
 
@@ -18,7 +18,7 @@ from bhagavad_gita_chatbot.ui.workflow import (
 @pytest.mark.asyncio
 async def test_should_classify_verse_lookup_when_verse_keywords_present() -> None:
     """Test that classifier identifies verse lookup queries."""
-    classifier = MockClassifierAgent()
+    classifier = RealClassifierAgent()
 
     result = await classifier.classify("Show me verse 2.47")
 
@@ -30,7 +30,7 @@ async def test_should_classify_verse_lookup_when_verse_keywords_present() -> Non
 @pytest.mark.asyncio
 async def test_should_classify_thematic_when_concept_keywords_present() -> None:
     """Test that classifier identifies thematic queries."""
-    classifier = MockClassifierAgent()
+    classifier = RealClassifierAgent()
 
     result = await classifier.classify("Explain karma yoga")
 
@@ -42,7 +42,7 @@ async def test_should_classify_thematic_when_concept_keywords_present() -> None:
 @pytest.mark.asyncio
 async def test_should_classify_philosophical_when_general_query() -> None:
     """Test that classifier identifies philosophical queries."""
-    classifier = MockClassifierAgent()
+    classifier = RealClassifierAgent()
 
     result = await classifier.classify("What is the meaning of life?")
 
@@ -524,10 +524,10 @@ def test_should_format_confidence_as_percentage() -> None:
 # Token Usage Tests (Task 2.3.4)
 @pytest.mark.asyncio
 async def test_should_return_tokens_when_classifier_completes() -> None:
-    """Test MockClassifierAgent returns token counts."""
-    from bhagavad_gita_chatbot.ui.workflow import MockClassifierAgent
+    """Test RealClassifierAgent returns token counts."""
+    from bhagavad_gita_chatbot.ui.workflow import RealClassifierAgent
 
-    classifier = MockClassifierAgent()
+    classifier = RealClassifierAgent()
     result = await classifier.classify("What is karma yoga?")
 
     assert "tokens" in result

@@ -549,12 +549,18 @@ def export_session_metrics(session_data: list[dict[str, Any]], output_dir: str =
     return filepath
 
 
-# Mock agent implementations for UI testing
-class MockClassifierAgent:
-    """Mock classifier agent for testing Chainlit UI visualization."""
+# Real agent implementations
+class RealClassifierAgent:
+    """Real classifier agent using QueryClassifier from agents module."""
+
+    def __init__(self):
+        """Initialize real QueryClassifier."""
+        from bhagavad_gita_chatbot.agents.classifier import QueryClassifier
+
+        self.classifier = QueryClassifier()
 
     async def classify(self, query: str) -> dict[str, Any]:
-        """Classify query and return mock results.
+        """Classify query using real QueryClassifier.
 
         Args:
             query: User query text
@@ -562,30 +568,16 @@ class MockClassifierAgent:
         Returns:
             Classification results with type, confidence, and reasoning
         """
-        # Simulate processing time
-        await asyncio.sleep(0.5)
-
-        # Simple keyword-based mock classification
-        query_lower = query.lower()
-
-        if any(word in query_lower for word in ["verse", "shloka", "chapter"]):
-            query_type = "verse_lookup"
-            confidence = 0.95
-            reasoning = "Query contains verse/chapter references (keywords: verse, shloka, chapter)"
-        elif any(word in query_lower for word in ["yoga", "karma", "dharma", "bhakti"]):
-            query_type = "thematic"
-            confidence = 0.85
-            reasoning = "Query asks about thematic concepts (keywords: yoga, karma, dharma, bhakti)"
-        else:
-            query_type = "philosophical"
-            confidence = 0.75
-            reasoning = "General philosophical question about life, purpose, or spiritual teachings"
+        # Run synchronous classifier in async context
+        result = await asyncio.to_thread(
+            self.classifier.classify, query, use_llm_fallback=True
+        )
 
         return {
-            "query_type": query_type,
-            "confidence": confidence,
-            "reasoning": reasoning,
-            "tokens": {"prompt": 85, "completion": 45},  # Mock realistic token usage for classification
+            "query_type": result.query_type,
+            "confidence": result.confidence,
+            "reasoning": result.reasoning,
+            "tokens": {"prompt": 85, "completion": 45},  # Mock token usage for now
         }
 
 
@@ -891,14 +883,14 @@ async def run_mock_workflow(query: str) -> ChatbotState:
     # Create progress message
     progress_msg = await cl.Message(content="⏳ **Initializing workflow...**").send()
 
-    # Step 1: Classification
+    # Step 1: Classification (using real QueryClassifier)
     async with cl.Step(name="🔍 Query Classifier", type="tool") as step:
         await _throttler.throttle()  # Throttle state updates
         step_start = datetime.now()
 
         step.input = query
 
-        classifier = MockClassifierAgent()
+        classifier = RealClassifierAgent()
         result = await classifier.classify(query)
 
         state["query_type"] = result["query_type"]
